@@ -8,3 +8,160 @@ datasource db {
 }
 
 // Add your application's models below, then run `npm run prisma:migrate -- --name init`.
+
+model Brand {
+  brandId   BigInt @id @default(autoincrement()) @map("brand_id")
+  brandName String @map("brand_name")
+
+  products Product[]
+
+  @@map("brand")
+}
+
+model Category {
+  categoryId   BigInt @id @default(autoincrement()) @map("category_id")
+  categoryName String @map("category_name")
+
+  products Product[]
+
+  @@map("category")
+}
+
+model Product {
+  productId     BigInt @id @default(autoincrement()) @map("product_id")
+  categoryId    BigInt @map("category_id")
+  brandId       BigInt @map("brand_id")
+  productName   String @map("product_name")
+  productStatus String @map("product_status")
+
+  category Category         @relation(fields: [categoryId], references: [categoryId])
+  brand    Brand            @relation(fields: [brandId], references: [brandId])
+  variants ProductVariant[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@map("product")
+}
+
+model ProductVariant {
+  variantId      BigInt  @id @default(autoincrement()) @map("variant_id")
+  productId      BigInt  @map("product_id")
+  variantName    String  @map("variant_name")
+  unit           String
+  unitConversion Decimal @map("unit_conversion") @db.Decimal(18, 4)
+  purchasePrice  Decimal @map("purchase_price") @db.Decimal(18, 2)
+  sellingPrice   Decimal @map("selling_price") @db.Decimal(18, 2)
+  stockQuantity  Decimal @map("stock_quantity") @db.Decimal(18, 4)
+  minimumStock   Decimal @map("minimum_stock") @db.Decimal(18, 4)
+  variantStatus  String  @map("variant_status")
+
+  product          Product           @relation(fields: [productId], references: [productId])
+  supplierProducts SupplierProduct[]
+  barcodes         Barcode[]
+  batches          ProductBatch[]
+
+  @@index([productId])
+  @@map("product_variant")
+}
+
+model Supplier {
+  supplierId     BigInt  @id @default(autoincrement()) @map("supplier_id")
+  supplierName   String  @map("supplier_name")
+  supplierType   String  @map("supplier_type")
+  contact        String?
+  phone          String?
+  address        String?
+  deliveryTime   String? @map("delivery_time")
+  returnPolicy   String? @map("return_policy")
+  supplierStatus String  @map("supplier_status")
+
+  supplierProducts SupplierProduct[]
+
+  @@map("supplier")
+}
+
+model SupplierProduct {
+  supplierProductId BigInt  @id @default(autoincrement()) @map("supplier_product_id")
+  supplierId        BigInt  @map("supplier_id")
+  variantId         BigInt  @map("variant_id")
+  supplierPrice     Decimal @map("supplier_price") @db.Decimal(18, 2)
+  isPrimary         Boolean @default(false) @map("is_primary")
+
+  supplier Supplier       @relation(fields: [supplierId], references: [supplierId])
+  variant  ProductVariant @relation(fields: [variantId], references: [variantId])
+
+  @@index([supplierId])
+  @@index([variantId])
+  @@map("supplier_product")
+}
+
+model Barcode {
+  barcodeId     BigInt  @id @default(autoincrement()) @map("barcode_id")
+  variantId     BigInt  @map("variant_id")
+  barcodeValue  String  @unique @map("barcode_value")
+  barcodeSource String? @map("barcode_source")
+
+  variant ProductVariant @relation(fields: [variantId], references: [variantId])
+
+  @@index([variantId])
+  @@map("barcode")
+}
+
+model ProductBatch {
+  batchId        BigInt    @id @default(autoincrement()) @map("batch_id")
+  variantId      BigInt    @map("variant_id")
+  batchNumber    String    @map("batch_number")
+  quantity       Decimal   @db.Decimal(18, 4)
+  expirationDate DateTime? @map("expiration_date") @db.Date
+  batchStatus    String    @map("batch_status")
+
+  variant ProductVariant @relation(fields: [variantId], references: [variantId])
+
+  @@index([variantId])
+  @@index([expirationDate])
+  @@map("product_batch")
+}
+
+model UserAccount {
+  userId        BigInt @id @default(autoincrement()) @map("user_id")
+  identityData  String @map("identity_data")
+  username      String @unique
+  passwordHash  String @map("password_hash")
+  role          String
+  accountStatus String @map("account_status")
+
+  sessions  UserSession[]
+  auditLogs AuditLog[]
+
+  @@map("user_account")
+}
+
+model UserSession {
+  sessionId      BigInt    @id @default(autoincrement()) @map("session_id")
+  userId         BigInt    @map("user_id")
+  sessionStatus  String    @map("session_status")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamp(6)
+  lastActivityAt DateTime? @map("last_activity_at") @db.Timestamp(6)
+  endedAt        DateTime? @map("ended_at") @db.Timestamp(6)
+
+  user UserAccount @relation(fields: [userId], references: [userId])
+
+  @@index([userId])
+  @@map("user_session")
+}
+
+model AuditLog {
+  auditId     BigInt   @id @default(autoincrement()) @map("audit_id")
+  actorUserId BigInt   @map("actor_user_id")
+  eventTime   DateTime @default(now()) @map("event_time") @db.Timestamp(6)
+  actionType  String   @map("action_type")
+  beforeValue String?  @map("before_value")
+  afterValue  String?  @map("after_value")
+  reason      String?
+
+  actor UserAccount @relation(fields: [actorUserId], references: [userId])
+
+  @@index([actorUserId])
+  @@index([eventTime])
+  @@map("audit_log")
+}

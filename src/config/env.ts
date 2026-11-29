@@ -21,6 +21,21 @@ const envSchema = z.object({
 
   // "*" or a comma-separated list of origins, e.g. http://localhost:5173,https://toko.example.com
   CORS_ORIGIN: z.string().default("*"),
+
+  // Secret for signing JWTs. Generate with:
+  // node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+  JWT_SECRET: z
+    .string({ error: "required." })
+    .min(32, "must be at least 32 characters"),
+  // Token lifetime, e.g. "15m", "12h", "1d" (format of the `ms` package)
+  JWT_EXPIRES_IN: z.string().default("1d"),
+
+  // A session with no authenticated request for this long is considered over,
+  // even if its JWT has not expired yet.
+  SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(30),
+
+  // bcrypt cost factor
+  BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

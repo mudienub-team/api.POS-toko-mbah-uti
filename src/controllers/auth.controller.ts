@@ -4,7 +4,7 @@ import * as sessionService from "@/services/session.service.js";
 import { sendSuccess } from "@/utils/response.js";
 
 export async function login(req: Request, res: Response): Promise<void> {
-  const data = await authService.login(req.body);
+  const data = await authService.login(req.body, { ip: req.ip });
   sendSuccess(res, data, "Login successful");
 }
 

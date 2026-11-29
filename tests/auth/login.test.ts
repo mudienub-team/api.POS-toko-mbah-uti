@@ -1,6 +1,15 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 vi.mock("@/config/database.js", () => ({
   isDatabaseHealthy: vi.fn(),
@@ -23,6 +32,14 @@ const createSession = vi.mocked(prisma.userSession.create);
 
 let passwordHash: string;
 
+// The logger writes JSON lines to console; capture them instead of printing.
+type ConsoleSpy = MockInstance<(...args: unknown[]) => void>;
+let logSpy: ConsoleSpy;
+let warnSpy: ConsoleSpy;
+
+const logged = (spy: ConsoleSpy) =>
+  spy.mock.calls.map((call) => JSON.parse(String(call[0])));
+
 const baseUser = () => ({
   userId: 7n,
   identityData: "Admin Toko",
@@ -40,6 +57,12 @@ beforeEach(() => {
   findUser.mockReset();
   createSession.mockReset();
   createSession.mockResolvedValue({ sessionId: 11n } as never);
+  logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("POST /api/auth/login", () => {
@@ -102,9 +125,20 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(401);
     expect(res.body).toEqual({
       message: "Invalid username or password",
-      data: null,
+      data: { code: "INVALID_CREDENTIALS" },
     });
     expect(createSession).not.toHaveBeenCalled();
+
+    const [entry] = logged(warnSpy);
+    expect(entry).toMatchObject({
+      level: "warn",
+      event: "auth.login.failed",
+      username: "admin",
+      reason: "wrong_password",
+    });
+    expect(entry.time).toEqual(expect.any(String));
+    // The attempted password must never reach the logs.
+    expect(JSON.stringify(entry)).not.toContain("salah");
   });
 
   it("401 with the same message when the user does not exist", async () => {
@@ -117,7 +151,14 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(401);
     expect(res.body).toEqual({
       message: "Invalid username or password",
-      data: null,
+      data: { code: "INVALID_CREDENTIALS" },
+    });
+
+    // Same response as a wrong password, but the log tells them apart.
+    expect(logged(warnSpy)[0]).toMatchObject({
+      event: "auth.login.failed",
+      username: "ghost",
+      reason: "unknown_user",
     });
   });
 
@@ -132,8 +173,74 @@ describe("POST /api/auth/login", () => {
       .send({ username: "admin", password: "Rahasia123" });
 
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ message: "Account is not active", data: null });
+    expect(res.body).toEqual({
+      message: "Account is not active",
+      data: { code: "ACCOUNT_INACTIVE" },
+    });
     expect(createSession).not.toHaveBeenCalled();
+    expect(logged(warnSpy)[0]).toMatchObject({
+      event: "auth.login.rejected",
+      username: "admin",
+      userId: "7",
+      reason: "account_inactive",
+      accountStatus: "inactive",
+    });
+  });
+
+  it("401 (not 403) for an inactive account with the wrong password", async () => {
+    findUser.mockResolvedValue({
+      ...baseUser(),
+      accountStatus: "inactive",
+    } as never);
+
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ username: "admin", password: "salah" });
+
+    // Status must not be revealed to someone who doesn't know the password.
+    expect(res.status).toBe(401);
+    expect(res.body.data).toEqual({ code: "INVALID_CREDENTIALS" });
+  });
+
+  it("403 when the account has an unknown role", async () => {
+    findUser.mockResolvedValue({ ...baseUser(), role: "hacker" } as never);
+
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ username: "admin", password: "Rahasia123" });
+
+    expect(res.status).toBe(403);
+    expect(res.body.data).toEqual({ code: "ACCOUNT_ROLE_INVALID" });
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("logs a successful login without leaking secrets", async () => {
+    findUser.mockResolvedValue(baseUser() as never);
+
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ username: "admin", password: "Rahasia123" });
+
+    expect(res.status).toBe(200);
+    const [entry] = logged(logSpy);
+    expect(entry).toMatchObject({
+      level: "info",
+      event: "auth.login.success",
+      username: "admin",
+      userId: "7",
+      sessionId: "11",
+    });
+    const raw = JSON.stringify(entry);
+    expect(raw).not.toContain("Rahasia123");
+    expect(raw).not.toContain(passwordHash);
+    expect(raw).not.toContain(res.body.data.token);
+  });
+
+  it("does not log anything when the body fails validation", async () => {
+    await request(app).post("/api/auth/login").send({ username: "admin" });
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
   });
 
   it("400 with field errors when the body is invalid", async () => {

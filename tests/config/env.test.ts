@@ -36,7 +36,7 @@ describe("parseEnv", () => {
 
   it("uses default JWT and bcrypt settings", () => {
     const env = parseEnv(validEnv);
-    expect(env.JWT_EXPIRES_IN).toBe("9h");
+    expect(env.JWT_EXPIRES_IN).toBe("1d");
     expect(env.BCRYPT_SALT_ROUNDS).toBe(10);
     expect(env.SESSION_IDLE_TIMEOUT_MINUTES).toBe(30);
   });

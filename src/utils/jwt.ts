@@ -17,10 +17,18 @@ export function signAccessToken(payload: AuthTokenPayload): string {
   });
 }
 
-/** Throws jsonwebtoken's TokenExpiredError / JsonWebTokenError when invalid. */
-export function verifyAccessToken(token: string): AuthTokenPayload {
+/**
+ * Throws jsonwebtoken's TokenExpiredError / JsonWebTokenError when invalid.
+ * `ignoreExpiration` still checks the signature; it is only meant for finding
+ * out which session an already-expired token belonged to.
+ */
+export function verifyAccessToken(
+  token: string,
+  { ignoreExpiration = false }: { ignoreExpiration?: boolean } = {},
+): AuthTokenPayload {
   const decoded = jwt.verify(token, config.jwt.secret, {
     algorithms: [ALGORITHM],
+    ignoreExpiration,
   });
 
   if (

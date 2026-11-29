@@ -195,3 +195,36 @@ describe("authenticate (token + session)", () => {
   });
 });
 
+
+describe("expired token", () => {
+  it("marks the session expired so it cannot be used again", async () => {
+    const res = await me(sign(undefined, { expiresIn: -10 }));
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Token has expired");
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(updateMany.mock.calls[0]![0]).toMatchObject({
+      where: { sessionId: 11n, userId: 7n, sessionStatus: "active" },
+      data: { sessionStatus: "expired" },
+    });
+  });
+
+  it("does not touch any session when the expired token has a bad signature", async () => {
+    const res = await me(
+      sign(undefined, { expiresIn: -10 }, "another-secret-another-secret-12345"),
+    );
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Invalid token");
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still answers 401 if the database fails while expiring the session", async () => {
+    updateMany.mockRejectedValue(new Error("connection refused"));
+
+    const res = await me(sign(undefined, { expiresIn: -10 }));
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Token has expired");
+  });
+});

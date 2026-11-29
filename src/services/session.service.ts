@@ -4,8 +4,15 @@ import { isUserRole } from "@/constants/roles.js";
 import { SessionStatus } from "@/constants/session.js";
 import { AppError } from "@/utils/app-error.js";
 
-/** Only touch `last_activity_at` if it is older than this (limits DB writes). */
-const ACTIVITY_UPDATE_INTERVAL_MS = 60_000;
+/**
+ * Only touch `last_activity_at` if it is older than this (limits DB writes).
+ * Capped at a quarter of the idle timeout so a short, configured timeout can
+ * never expire a session that is actually in use.
+ */
+const ACTIVITY_UPDATE_INTERVAL_MS = Math.min(
+  60_000,
+  Math.floor(config.session.idleTimeoutMs / 4),
+);
 
 const SESSION_INVALID = "Session is no longer valid";
 
@@ -95,12 +102,25 @@ export async function endSession(sessionId: bigint): Promise<void> {
   await closeSession(sessionId, SessionStatus.ENDED);
 }
 
+/** Marks a session of this user expired (its token ran out). Idempotent. */
+export async function expireSession(
+  sessionId: bigint,
+  userId: bigint,
+): Promise<void> {
+  await closeSession(sessionId, SessionStatus.EXPIRED, userId);
+}
+
 async function closeSession(
   sessionId: bigint,
   status: SessionStatus.ENDED | SessionStatus.EXPIRED,
+  userId?: bigint,
 ): Promise<void> {
   await prisma.userSession.updateMany({
-    where: { sessionId, sessionStatus: SessionStatus.ACTIVE },
+    where: {
+      sessionId,
+      sessionStatus: SessionStatus.ACTIVE,
+      ...(userId !== undefined && { userId }),
+    },
     data: { sessionStatus: status, endedAt: new Date() },
   });
 }

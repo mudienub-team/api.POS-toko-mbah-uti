@@ -2,6 +2,9 @@ import cors from "cors";
 import express from "express";
 import { isDatabaseHealthy } from "@/config/database.js";
 import { config } from "@/config/index.js";
+import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
+import routes from "@/routes/index.js";
+import { sendError, sendSuccess } from "@/utils/response.js";
 
 const app = express();
 
@@ -11,11 +14,16 @@ app.use(express.json());
 app.get("/api/health", async (_req, res) => {
   const databaseUp = await isDatabaseHealthy();
 
-  res.status(databaseUp ? 200 : 503).json({
-    status: databaseUp ? "success" : "error",
-    message: databaseUp ? "Backend is running" : "Database is unreachable",
-    database: databaseUp ? "up" : "down",
-  });
+  if (databaseUp) {
+    sendSuccess(res, { database: "up" }, "Backend is running");
+  } else {
+    sendError(res, 503, "Database is unreachable", { database: "down" });
+  }
 });
+
+app.use("/api", routes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;

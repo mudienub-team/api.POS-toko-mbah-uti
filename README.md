@@ -59,6 +59,56 @@ Test: `npm test` (sekali jalan), `npm run test:watch`, `npm run test:coverage`. 
 
 Perintah yang tersedia: `npm run typecheck`, `npm run build`, `npm start`, dan `npm run prisma:generate`.
 
+## Authentication
+
+Login memakai JWT (HS256) dan password di-hash dengan bcrypt. Tambahkan `JWT_SECRET` (min. 32 karakter) ke `.env`, lihat `.env.example`.
+
+Semua response memakai format:
+
+```json
+{ "message": "string", "data": {} }
+```
+
+Error memakai format yang sama dengan `data: null` (untuk validasi, `data.errors` berisi daftar `{ field, message }`).
+
+| Method | Path               | Auth   | Keterangan                                   |
+| ------ | ------------------ | ------ | -------------------------------------------- |
+| POST   | `/api/auth/login`  | -      | Body: `{ "username", "password" }`           |
+| POST   | `/api/auth/logout` | Bearer | Mengakhiri sesi dari token yang dipakai saja |
+| GET    | `/api/auth/me`     | Bearer | User dan sesi saat ini                       |
+
+### Sesi (hybrid JWT + tabel `user_session`)
+
+- Setiap login membuat 1 baris `user_session` baru dan JWT berisi `sub` (user id) dan `sid` (session id). Satu user boleh punya banyak sesi aktif sekaligus (beberapa perangkat).
+- Setiap request terproteksi memverifikasi tanda tangan JWT **dan** memeriksa sesi di database: status `active`, belum berakhir, belum idle lebih dari `SESSION_IDLE_TIMEOUT_MINUTES`, dan akun masih `active`. Username dan role dibaca dari database, jadi perubahan role langsung berlaku.
+- `last_activity_at` diperbarui paling sering 1x per menit per sesi.
+- Logout hanya mengakhiri sesi tersebut (`session_status = ended`, `ended_at` terisi); sesi di perangkat lain tidak terpengaruh. Sesi yang idle terlalu lama ditandai `expired`.
+- Nilai `session_status` didefinisikan sebagai enum di `src/constants/session.ts`.
+
+Contoh sukses login (`200`):
+
+```json
+{
+  "message": "Login successful",
+  "data": {
+    "token": "<jwt>",
+    "tokenType": "Bearer",
+    "expiresIn": "1d",
+    "user": { "userId": "1", "username": "admin", "identityData": "Admin Toko", "role": "admin" }
+  }
+}
+```
+
+### Seed user development
+
+Role didefinisikan sebagai enum di aplikasi (`src/constants/roles.ts`): `kasir`, `admin`, `owner`. Seed membuat 1 user per role (username = nama role, password default `password123`, bisa diubah lewat `SEED_PASSWORD`):
+
+```bash
+npm run prisma:seed
+```
+
+Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production`.
+
 ## Git Workflow & Commit Convention
 
 ### Branch Naming

@@ -34,6 +34,16 @@ export function buildConfig(env: Env) {
       directUrl: env.DIRECT_URL,
       ssl: env.DATABASE_SSL ?? !isLocalDatabase(env.DATABASE_URL),
     },
+    jwt: {
+      secret: env.JWT_SECRET,
+      expiresIn: env.JWT_EXPIRES_IN,
+    },
+    session: {
+      idleTimeoutMs: env.SESSION_IDLE_TIMEOUT_MINUTES * 60 * 1000,
+    },
+    bcrypt: {
+      saltRounds: env.BCRYPT_SALT_ROUNDS,
+    },
   } as const;
 }
 

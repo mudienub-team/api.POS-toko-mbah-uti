@@ -4,6 +4,7 @@ import { parseEnv } from "@/config/env.js";
 
 const validEnv = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+  JWT_SECRET: "x".repeat(32),
 };
 
 describe("parseEnv", () => {
@@ -20,11 +21,34 @@ describe("parseEnv", () => {
   });
 
   it("throws an error if DATABASE_URL is missing", () => {
-    expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => parseEnv({ JWT_SECRET: "x".repeat(32) })).toThrow(
+      /DATABASE_URL/,
+    );
+  });
+
+  it("throws an error if JWT_SECRET is missing or too short", () => {
+    const { JWT_SECRET: _omit, ...withoutSecret } = validEnv;
+    expect(() => parseEnv(withoutSecret)).toThrow(/JWT_SECRET/);
+    expect(() => parseEnv({ ...validEnv, JWT_SECRET: "short" })).toThrow(
+      /JWT_SECRET/,
+    );
+  });
+
+  it("uses default JWT and bcrypt settings", () => {
+    const env = parseEnv(validEnv);
+    expect(env.JWT_EXPIRES_IN).toBe("1d");
+    expect(env.BCRYPT_SALT_ROUNDS).toBe(10);
+    expect(env.SESSION_IDLE_TIMEOUT_MINUTES).toBe(30);
+  });
+
+  it("rejects an invalid SESSION_IDLE_TIMEOUT_MINUTES", () => {
+    expect(() =>
+      parseEnv({ ...validEnv, SESSION_IDLE_TIMEOUT_MINUTES: "0" }),
+    ).toThrow(/SESSION_IDLE_TIMEOUT_MINUTES/);
   });
 
   it("throws an error if DATABASE_URL is not postgresql", () => {
-    expect(() => parseEnv({ DATABASE_URL: "mysql://localhost/db" })).toThrow(
+    expect(() => parseEnv({ ...validEnv, DATABASE_URL: "mysql://localhost/db" })).toThrow(
       /DATABASE_URL/,
     );
   });
@@ -42,7 +66,7 @@ describe("buildConfig", () => {
 
   it("enables SSL for remote database", () => {
     const config = buildConfig(
-      parseEnv({ DATABASE_URL: "postgresql://u:p@db.example.com:5432/db" }),
+      parseEnv({ ...validEnv, DATABASE_URL: "postgresql://u:p@db.example.com:5432/db" }),
     );
     expect(config.database.ssl).toBe(true);
   });

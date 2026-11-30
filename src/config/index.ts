@@ -41,6 +41,9 @@ export function buildConfig(env: Env) {
     session: {
       idleTimeoutMs: env.SESSION_IDLE_TIMEOUT_MINUTES * 60 * 1000,
     },
+    docs: {
+      enabled: env.DOCS_ENABLED ?? env.NODE_ENV !== "production",
+    },
     bcrypt: {
       saltRounds: env.BCRYPT_SALT_ROUNDS,
     },

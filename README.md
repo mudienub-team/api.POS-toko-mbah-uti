@@ -9,26 +9,48 @@
 - **Environment:** dotenv
 - **Code Quality:** ESLint
 - **Testing:** Vitest + Supertest
+- **Validasi & Dokumentasi API:** Zod + OpenAPI 3.1 (Swagger UI)
 
 ## Project Structure
+
+Arsitektur **feature-based dengan layer di dalamnya**: setiap fitur punya folder
+sendiri di `src/modules/<fitur>/`, dan di dalamnya kode dipisah per layer. Kode yang
+dipakai lintas fitur ada di `src/shared/` (juga dipisah per layer). Saat ini baru ada
+modul `auth`.
 
 ```text
 backend/
 ├── prisma/
-│   └── schema.prisma
+│   ├── schema.prisma
+│   └── seed.ts
 ├── src/
-│   ├── config/
-│   │   ├── env.ts        # validasi environment variable (zod)
-│   │   ├── index.ts      # objek config terpusat
-│   │   └── database.ts   # koneksi Prisma + PostgreSQL
-│   ├── controllers/
-│   ├── middlewares/
-│   ├── routes/
-│   ├── services/
-│   ├── utils/
+│   ├── config/               # env (zod), config terpusat, koneksi Prisma
+│   ├── modules/
+│   │   └── auth/             # satu folder = satu fitur
+│   │       ├── index.ts      # API publik modul (authRoutes, authenticate, skema)
+│   │       ├── routes/       # auth.routes.ts
+│   │       ├── controllers/  # auth.controller.ts
+│   │       ├── services/     # auth.service.ts, session.service.ts
+│   │       ├── schemas/      # auth.schema.ts (zod: request & response)
+│   │       ├── middlewares/  # authenticate.ts (JWT + cek sesi)
+│   │       ├── constants/    # auth-errors.ts, session.ts (enum SessionStatus)
+│   │       ├── utils/        # jwt.ts
+│   │       ├── seeds/        # users.seed.ts
+│   │       └── types/        # express.d.ts (tipe req.user)
+│   ├── shared/               # dipakai lintas fitur
+│   │   ├── constants/        # roles.ts, permissions.ts (ACCESS_MATRIX)
+│   │   ├── middlewares/      # authorize, validate, error-handler
+│   │   ├── schemas/          # common.schema.ts (envelope response)
+│   │   └── utils/            # app-error, response, logger, password
+│   ├── routes/index.ts       # mendaftarkan router tiap modul
+│   ├── docs/                 # OpenAPI + Swagger UI
 │   ├── app.ts
 │   └── server.ts
-├── tests/
+├── tests/                    # mengikuti struktur src/
+│   ├── modules/auth/         # test integrasi endpoint (login, logout, session)
+│   │   ├── utils/            # jwt.test.ts
+│   │   └── seeds/            # users.seed.test.ts
+│   ├── shared/
 │   ├── config/
 │   ├── app.test.ts
 │   └── setup.ts
@@ -36,6 +58,13 @@ backend/
 ├── vitest.config.ts
 └── package.json
 ```
+
+Menambah fitur baru (mis. `products`): buat `src/modules/products/` dengan layer yang
+dibutuhkan (`routes/`, `controllers/`, `services/`, `schemas/`, ...) dan `index.ts`, lalu
+daftarkan router-nya di `src/routes/index.ts`. Alur satu arah: route → controller →
+service. Modul lain hanya boleh mengimpor dari `index.ts` modul tersebut (mis.
+`@/modules/auth/index.js`), bukan dari file internalnya. Kode yang dipakai dua fitur atau
+lebih dipindah ke `src/shared/`.
 
 ## Development Guidelines
 
@@ -83,7 +112,7 @@ Error memakai format yang sama dengan `data: null` (untuk validasi, `data.errors
 - Setiap request terproteksi memverifikasi tanda tangan JWT **dan** memeriksa sesi di database: status `active`, belum berakhir, belum idle lebih dari `SESSION_IDLE_TIMEOUT_MINUTES`, dan akun masih `active`. Username dan role dibaca dari database, jadi perubahan role langsung berlaku.
 - `last_activity_at` diperbarui paling sering 1x per menit per sesi.
 - Logout hanya mengakhiri sesi tersebut (`session_status = ended`, `ended_at` terisi); sesi di perangkat lain tidak terpengaruh. Sesi yang idle terlalu lama ditandai `expired`.
-- Nilai `session_status` didefinisikan sebagai enum di `src/constants/session.ts`.
+- Nilai `session_status` didefinisikan sebagai enum di `src/modules/auth/constants/session.ts`.
 
 Contoh sukses login (`200`):
 
@@ -101,13 +130,22 @@ Contoh sukses login (`200`):
 
 ### Seed user development
 
-Role didefinisikan sebagai enum di aplikasi (`src/constants/roles.ts`): `kasir`, `admin`, `owner`. Seed membuat 1 user per role (username = nama role, password default `password123`, bisa diubah lewat `SEED_PASSWORD`):
+Role didefinisikan sebagai enum di aplikasi (`src/shared/constants/roles.ts`): `kasir`, `admin`, `owner`. Seed membuat 1 user per role (username = nama role, password default `password123`, bisa diubah lewat `SEED_PASSWORD`):
 
 ```bash
 npm run prisma:seed
 ```
 
 Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production`.
+
+## Dokumentasi API (Swagger)
+
+- Swagger UI: `GET /api/docs`
+- Spec OpenAPI (JSON): `GET /api/docs.json`
+
+Spec dibangun dari skema zod (`z.toJSONSchema`), jadi request body di dokumentasi selalu sama dengan yang divalidasi `validateBody`. Aktif secara default kecuali `NODE_ENV=production`; paksa lewat `DOCS_ENABLED=true|false`.
+
+Menambah endpoint baru: buat skema zod (request dan data response) di modul terkait (mis. `src/modules/<fitur>/<fitur>.schema.ts`), lalu daftarkan path-nya di `src/docs/openapi.ts`. Untuk endpoint terproteksi, tambahkan `security: bearerSecurity`.
 
 ## Git Workflow & Commit Convention
 

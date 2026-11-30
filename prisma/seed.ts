@@ -1,5 +1,5 @@
 import { disconnectDatabase } from "@/config/database.js";
-import { DEV_USERS, seedUsers } from "@/seeds/users.seed.js";
+import { DEV_USERS, seedUsers } from "@/modules/auth/seeds/users.seed.js";
 
 async function main() {
   await seedUsers();

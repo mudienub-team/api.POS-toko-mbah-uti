@@ -144,6 +144,12 @@ model UserSession {
   lastActivityAt DateTime? @map("last_activity_at") @db.Timestamp(6)
   endedAt        DateTime? @map("ended_at") @db.Timestamp(6)
 
+  // Single-session lock. Set to `userId` while a single-session account (kasir)
+  // has this session active, and cleared (NULL) when the session ends. The
+  // UNIQUE constraint lets the database itself reject a second active session
+  // even when two logins race. NULLs never collide, so other roles are unaffected.
+  lockedUserId BigInt? @unique @map("locked_user_id")
+
   user UserAccount @relation(fields: [userId], references: [userId])
 
   @@index([userId])

@@ -108,9 +108,28 @@ Error memakai format yang sama dengan `data: null` (untuk validasi, `data.errors
 
 ### Sesi (hybrid JWT + tabel `user_session`)
 
-- Setiap login membuat 1 baris `user_session` baru dan JWT berisi `sub` (user id) dan `sid` (session id). Satu user boleh punya banyak sesi aktif sekaligus (beberapa perangkat).
+- Setiap login membuat 1 baris `user_session` baru dan JWT berisi `sub` (user id) dan `sid` (session id). Satu user boleh punya banyak sesi aktif sekaligus (beberapa perangkat), kecuali role `kasir` (lihat di bawah).
 - Setiap request terproteksi memverifikasi tanda tangan JWT **dan** memeriksa sesi di database: status `active`, belum berakhir, belum idle lebih dari `SESSION_IDLE_TIMEOUT_MINUTES`, dan akun masih `active`. Username dan role dibaca dari database, jadi perubahan role langsung berlaku.
 - `last_activity_at` diperbarui paling sering 1x per menit per sesi.
+- **Single session untuk kasir**: akun dengan role `kasir` hanya boleh punya satu sesi aktif. Login kedua saat sesi pertama masih aktif ditolak dengan `409 Conflict` dan `data.code = "SESSION_ALREADY_ACTIVE"` beserta `data.activeSession` (`sessionId`, `startedAt`, `lastActivityAt`, `expiresAt`). Role `admin` dan `owner` tidak dibatasi.
+- Penguncian memakai kolom `user_session.locked_user_id` (UNIQUE, NULL untuk sesi tanpa lock), sehingga database sendiri yang menolak dua login kasir yang terjadi bersamaan.
+- Lock dilepas otomatis (`locked_user_id = NULL`) saat logout, saat sesi idle melewati `SESSION_IDLE_TIMEOUT_MINUTES`, dan saat JWT kedaluwarsa. Sesi basi yang belum sempat dibersihkan tidak memblokir login: sesi itu ditandai `expired` lebih dulu saat kasir mencoba login lagi.
+- Contoh `409`:
+
+```json
+{
+  "message": "This account is already logged in on another device",
+  "data": {
+    "code": "SESSION_ALREADY_ACTIVE",
+    "activeSession": {
+      "sessionId": "5",
+      "startedAt": "2026-11-30T03:10:00.000Z",
+      "lastActivityAt": "2026-11-30T03:28:00.000Z",
+      "expiresAt": "2026-11-30T03:58:00.000Z"
+    }
+  }
+}
+```
 - Logout hanya mengakhiri sesi tersebut (`session_status = ended`, `ended_at` terisi); sesi di perangkat lain tidak terpengaruh. Sesi yang idle terlalu lama ditandai `expired`.
 - Nilai `session_status` didefinisikan sebagai enum di `src/modules/auth/constants/session.ts`.
 

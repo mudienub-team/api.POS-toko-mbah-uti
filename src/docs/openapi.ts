@@ -28,6 +28,21 @@ const jsonContent = (schema: z.ZodType, io?: "input" | "output") => ({
   "application/json": { schema: json(schema, io) },
 });
 
+const activeSessionConflictSchema = z.object({
+  message: z.string(),
+  data: z.object({
+    code: z.literal("SESSION_ALREADY_ACTIVE"),
+    activeSession: z.object({
+      sessionId: z.string(),
+      startedAt: z.string().describe("ISO 8601, UTC"),
+      lastActivityAt: z.string().describe("ISO 8601, UTC"),
+      expiresAt: z
+        .string()
+        .describe("ISO 8601, UTC. Lock dilepas pada waktu ini jika sesi idle."),
+    }),
+  }),
+});
+
 const errorResponse = (description: string, schema: z.ZodType = errorResponseSchema) => ({
   description,
   content: jsonContent(schema),
@@ -81,7 +96,8 @@ export function buildOpenApiDocument() {
         post: {
           tags: ["Auth"],
           summary: "Login",
-          description: "Membuat sesi baru dan mengembalikan JWT.",
+          description:
+            "Membuat sesi baru dan mengembalikan JWT. Akun kasir hanya boleh punya satu sesi aktif; login kedua ditolak dengan 409 sampai sesi pertama logout atau idle melewati batas waktu.",
           requestBody: {
             required: true,
             content: jsonContent(loginSchema, "input"),
@@ -94,6 +110,10 @@ export function buildOpenApiDocument() {
             "400": errorResponse("Validasi gagal", validationErrorResponseSchema),
             "401": errorResponse("Username atau password salah"),
             "403": errorResponse("Akun tidak aktif atau role tidak valid"),
+            "409": errorResponse(
+              "Akun kasir masih punya sesi aktif di perangkat lain",
+              activeSessionConflictSchema,
+            ),
           },
         },
       },

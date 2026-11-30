@@ -3,9 +3,9 @@ import express from "express";
 import { isDatabaseHealthy } from "@/config/database.js";
 import { config } from "@/config/index.js";
 import { createDocsRouter } from "@/docs/index.js";
-import { errorHandler, notFoundHandler } from "@/middlewares/error-handler.js";
+import { errorHandler, notFoundHandler } from "@/shared/middlewares/error-handler.js";
 import routes from "@/routes/index.js";
-import { sendError, sendSuccess } from "@/utils/response.js";
+import { sendError, sendSuccess } from "@/shared/utils/response.js";
 
 const app = express();
 

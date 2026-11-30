@@ -3,12 +3,12 @@ import {
   apiResponseSchema,
   errorResponseSchema,
   validationErrorResponseSchema,
-} from "@/schemas/common.schema.js";
+} from "@/shared/schemas/common.schema.js";
 import {
   loginResponseDataSchema,
   loginSchema,
   meResponseDataSchema,
-} from "@/schemas/auth.schema.js";
+} from "@/modules/auth/index.js";
 
 /**
  * Spec OpenAPI 3.1 dibangun dari skema zod yang sama dengan yang dipakai

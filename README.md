@@ -9,6 +9,7 @@
 - **Environment:** dotenv
 - **Code Quality:** ESLint
 - **Testing:** Vitest + Supertest
+- **Validasi & Dokumentasi API:** Zod + OpenAPI 3.1 (Swagger UI)
 
 ## Project Structure
 
@@ -108,6 +109,15 @@ npm run prisma:seed
 ```
 
 Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production`.
+
+## Dokumentasi API (Swagger)
+
+- Swagger UI: `GET /api/docs`
+- Spec OpenAPI (JSON): `GET /api/docs.json`
+
+Spec dibangun dari skema zod (`z.toJSONSchema`), jadi request body di dokumentasi selalu sama dengan yang divalidasi `validateBody`. Aktif secara default kecuali `NODE_ENV=production`; paksa lewat `DOCS_ENABLED=true|false`.
+
+Menambah endpoint baru: buat skema zod (request dan data response) di `src/schemas/`, lalu daftarkan path-nya di `src/docs/openapi.ts`. Untuk endpoint terproteksi, tambahkan `security: bearerSecurity`.
 
 ## Git Workflow & Commit Convention
 

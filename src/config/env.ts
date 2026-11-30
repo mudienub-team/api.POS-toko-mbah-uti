@@ -34,6 +34,9 @@ const envSchema = z.object({
   // even if its JWT has not expired yet.
   SESSION_IDLE_TIMEOUT_MINUTES: z.coerce.number().int().min(1).default(30),
 
+  // Swagger UI (/api/docs). If empty: enabled except in production.
+  DOCS_ENABLED: booleanString.optional(),
+
   // bcrypt cost factor
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
 });

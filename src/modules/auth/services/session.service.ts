@@ -1,6 +1,7 @@
 import { prisma } from "@/config/database.js";
 import { config } from "@/config/index.js";
 import { isUserRole } from "@/shared/constants/roles.js";
+import { AuthErrorCode } from "../constants/auth-errors.js";
 import { SessionStatus } from "../constants/session.js";
 import { AppError } from "@/shared/utils/app-error.js";
 
@@ -15,6 +16,8 @@ const ACTIVITY_UPDATE_INTERVAL_MS = Math.min(
 );
 
 const SESSION_INVALID = "Session is no longer valid";
+const ACTIVE_SESSION_MESSAGE =
+  "This account is already logged in on another device";
 
 // Note: timestamps are always set from the application (UTC), never from the
 // database default, so comparisons are not affected by the DB timezone.
@@ -32,6 +35,120 @@ export async function createSession(userId: bigint): Promise<bigint> {
     select: { sessionId: true },
   });
   return session.sessionId;
+}
+
+/**
+ * Creates the one allowed active session of a single-session account (kasir).
+ *
+ * - A still-active session blocks the login: throws 409 with its details.
+ * - A session that already passed the idle timeout is expired first, so an
+ *   abandoned session (closed browser, dead device) never locks the user out.
+ * - The `locked_user_id` UNIQUE constraint is the real guard: if two logins
+ *   race past the check above, the database rejects the loser and it gets the
+ *   same 409.
+ */
+export async function createExclusiveSession(userId: bigint): Promise<bigint> {
+  // Second attempt covers the rare case where the blocking session ends
+  // between our check and our insert.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const blocking = await findBlockingSession(userId);
+    if (blocking) {
+      throw activeSessionConflict(blocking);
+    }
+
+    try {
+      const now = new Date();
+      const session = await prisma.userSession.create({
+        data: {
+          userId,
+          lockedUserId: userId,
+          sessionStatus: SessionStatus.ACTIVE,
+          startedAt: now,
+          lastActivityAt: now,
+        },
+        select: { sessionId: true },
+      });
+      return session.sessionId;
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      // Lost the race to another login: loop to report the winner (or retry).
+    }
+  }
+
+  const winner = await findBlockingSession(userId);
+  if (winner) {
+    throw activeSessionConflict(winner);
+  }
+  throw new AppError(409, ACTIVE_SESSION_MESSAGE, {
+    code: AuthErrorCode.SESSION_ALREADY_ACTIVE,
+  });
+}
+
+interface ActiveSessionRow {
+  sessionId: bigint;
+  startedAt: Date;
+  lastActivityAt: Date | null;
+}
+
+/**
+ * Returns the user's live active session, or null. An active row that is
+ * already past the idle timeout is expired on the spot (releasing its lock).
+ */
+async function findBlockingSession(
+  userId: bigint,
+): Promise<ActiveSessionRow | null> {
+  const active = await prisma.userSession.findFirst({
+    where: { userId, sessionStatus: SessionStatus.ACTIVE, endedAt: null },
+    orderBy: { sessionId: "desc" },
+    select: { sessionId: true, startedAt: true, lastActivityAt: true },
+  });
+
+  if (!active) {
+    return null;
+  }
+
+  if (isIdleExpired(active, Date.now())) {
+    await closeSession(active.sessionId, SessionStatus.EXPIRED);
+    return null;
+  }
+
+  return active;
+}
+
+function activeSessionConflict(session: ActiveSessionRow): AppError {
+  const lastActivityAt = session.lastActivityAt ?? session.startedAt;
+  return new AppError(409, ACTIVE_SESSION_MESSAGE, {
+    code: AuthErrorCode.SESSION_ALREADY_ACTIVE,
+    activeSession: {
+      sessionId: session.sessionId.toString(),
+      startedAt: session.startedAt.toISOString(),
+      lastActivityAt: lastActivityAt.toISOString(),
+      // When the lock is released if the other device goes idle.
+      expiresAt: new Date(
+        lastActivityAt.getTime() + config.session.idleTimeoutMs,
+      ).toISOString(),
+    },
+  });
+}
+
+/** Prisma "unique constraint failed" (checked by code, no client import needed). */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === "P2002"
+  );
+}
+
+function isIdleExpired(
+  session: { startedAt: Date; lastActivityAt: Date | null },
+  now: number,
+): boolean {
+  const lastSeen = (session.lastActivityAt ?? session.startedAt).getTime();
+  return now - lastSeen > config.session.idleTimeoutMs;
 }
 
 /**
@@ -69,7 +186,7 @@ export async function validateSession(
   const now = Date.now();
   const lastSeen = (session.lastActivityAt ?? session.startedAt).getTime();
 
-  if (now - lastSeen > config.session.idleTimeoutMs) {
+  if (isIdleExpired(session, now)) {
     await closeSession(sessionId, SessionStatus.EXPIRED);
     throw new AppError(401, SESSION_INVALID);
   }
@@ -121,6 +238,8 @@ async function closeSession(
       sessionStatus: SessionStatus.ACTIVE,
       ...(userId !== undefined && { userId }),
     },
-    data: { sessionStatus: status, endedAt: new Date() },
+    // Clearing `lockedUserId` releases the single-session lock, so every way
+    // a session ends (logout, idle timeout, token expiry) frees the account.
+    data: { sessionStatus: status, endedAt: new Date(), lockedUserId: null },
   });
 }

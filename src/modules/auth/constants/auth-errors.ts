@@ -9,4 +9,6 @@ export enum AuthErrorCode {
   ACCOUNT_INACTIVE = "ACCOUNT_INACTIVE",
   /** Credentials are correct but the account's role is not a known role. */
   ACCOUNT_ROLE_INVALID = "ACCOUNT_ROLE_INVALID",
+  /** Single-session account (kasir) already has an active session (HTTP 409). */
+  SESSION_ALREADY_ACTIVE = "SESSION_ALREADY_ACTIVE",
 }

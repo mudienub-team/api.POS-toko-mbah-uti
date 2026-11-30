@@ -3,7 +3,8 @@ import { config } from "@/config/index.js";
 import { isUserRole } from "@/shared/constants/roles.js";
 import type { LoginInput } from "../schemas/auth.schema.js";
 import { AppError } from "@/shared/utils/app-error.js";
-import { createSession } from "./session.service.js";
+import { createExclusiveSession, createSession } from "./session.service.js";
+import { isSingleSessionRole } from "../constants/session.js";
 import { signAccessToken } from "../utils/jwt.js";
 import { comparePassword, hashPassword } from "@/shared/utils/password.js";
 
@@ -37,9 +38,12 @@ export async function login({ username, password }: LoginInput) {
 
   const userId = user.userId.toString();
 
-  // Every login gets its own session, so one user can be logged in on several
-  // devices at once and each can be ended independently.
-  const sessionId = await createSession(user.userId);
+  // Kasir accounts are limited to one active session (409 if one exists).
+  // Other roles get their own session per login, so they can be logged in on
+  // several devices at once and each can be ended independently.
+  const sessionId = isSingleSessionRole(user.role)
+    ? await createExclusiveSession(user.userId)
+    : await createSession(user.userId);
 
   const token = signAccessToken({ sub: userId, sid: sessionId.toString() });
 

@@ -163,6 +163,19 @@ npm run prisma:seed
 
 Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production`.
 
+## Manajemen Pengguna
+
+Hanya role **owner** dan **admin** yang boleh mengakses endpoint ini (kasir mendapat 403). Izinnya ada di `ACCESS_MATRIX` (`users:list`, `users:create`).
+
+| Method | Path         | Keterangan                                                                 |
+| ------ | ------------ | -------------------------------------------------------------------------- |
+| GET    | `/api/users` | Daftar pengguna. Query: `page`, `limit` (maks 100), `role`, `search`.      |
+| POST   | `/api/users` | Tambah pengguna: `username`, `identityData`, `password`, `role` (`kasir`/`admin`/`owner`). |
+
+- Username harus unik (409 jika sudah dipakai, termasuk saat dua request balapan).
+- Password minimal 8 karakter, maksimal 72 byte, disimpan sebagai hash bcrypt. Hash tidak pernah muncul di response maupun audit log.
+- Setiap pembuatan user dicatat ke audit trail dengan aksi `user.create` di transaksi yang sama dengan pembuatan akunnya: jika audit gagal, akun tidak jadi dibuat.
+
 ## Audit Trail (Append-Only)
 
 Setiap perubahan penting dicatat ke tabel `audit_log` lewat satu pintu: `recordAudit()` dari `@/modules/audit/index.js`.

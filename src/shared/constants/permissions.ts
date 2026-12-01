@@ -19,6 +19,7 @@ export const ACCESS_MATRIX = {
   "auth:me": ALL_ROLES,
   "users:list": OWNER_AND_ADMIN,
   "users:create": OWNER_AND_ADMIN,
+  "users:update": OWNER_AND_ADMIN,
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof ACCESS_MATRIX;

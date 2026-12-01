@@ -12,6 +12,8 @@ import {
 import {
   createUserResponseDataSchema,
   createUserSchema,
+  updateUserResponseDataSchema,
+  updateUserSchema,
   userListResponseDataSchema,
 } from "@/modules/users/index.js";
 
@@ -201,6 +203,47 @@ export function buildOpenApiDocument() {
             "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
             "403": errorResponse("Role tidak memiliki izin"),
             "409": errorResponse("Username sudah dipakai"),
+          },
+        },
+      },
+      "/api/users/{userId}": {
+        patch: {
+          tags: ["Users"],
+          summary: "Ubah data dan role pengguna",
+          description:
+            "Update parsial: kirim hanya field yang ingin diubah (`username`, `identityData`, `role`), minimal satu. Field lain ditolak 400. " +
+            "Mengirim nilai yang sama dengan nilai saat ini tidak dianggap perubahan (200, `changedFields` kosong, tanpa audit). " +
+            "Hanya role owner dan admin. Aturan tambahan: hanya owner yang boleh mengubah akun owner atau memberi role owner, dan tidak ada yang boleh mengubah role-nya sendiri (403). " +
+            "Setiap perubahan dicatat ke audit trail dalam transaksi yang sama: perubahan role sebagai `user.role_change`, perubahan username/identityData sebagai `user.update`. " +
+            "Keduanya menyimpan `userId` serta nilai sebelum dan sesudah field yang berubah, dan `reason` bila diisi. Jika audit gagal, perubahan dibatalkan. " +
+            "Role baru berlaku pada request berikutnya karena role dibaca dari database di setiap request.",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "string", pattern: "^[1-9][0-9]*$" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonContent(updateUserSchema, "input"),
+          },
+          responses: {
+            "200": {
+              description: "Pengguna diubah (atau tidak ada perubahan)",
+              content: jsonContent(apiResponseSchema(updateUserResponseDataSchema)),
+            },
+            "400": errorResponse("Validasi gagal", validationErrorResponseSchema),
+            "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
+            "403": errorResponse(
+              "Role tidak memiliki izin, atau melanggar aturan role (akun owner oleh non-owner, memberi role owner oleh non-owner, mengubah role sendiri)",
+            ),
+            "404": errorResponse("Pengguna tidak ditemukan"),
+            "409": errorResponse(
+              "Username sudah dipakai, atau akun diubah request lain secara bersamaan (ulangi request)",
+            ),
           },
         },
       },

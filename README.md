@@ -165,16 +165,60 @@ Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production
 
 ## Manajemen Pengguna
 
-Hanya role **owner** dan **admin** yang boleh mengakses endpoint ini (kasir mendapat 403). Izinnya ada di `ACCESS_MATRIX` (`users:list`, `users:create`).
+Hanya role **owner** dan **admin** yang boleh mengakses endpoint ini (kasir mendapat 403). Izinnya ada di `ACCESS_MATRIX` (`users:list`, `users:create`, `users:update`).
 
 | Method | Path         | Keterangan                                                                 |
 | ------ | ------------ | -------------------------------------------------------------------------- |
 | GET    | `/api/users` | Daftar pengguna. Query: `page`, `limit` (maks 100), `role`, `search`.      |
 | POST   | `/api/users` | Tambah pengguna: `username`, `identityData`, `password`, `role` (`kasir`/`admin`/`owner`). |
+| PATCH  | `/api/users/:userId` | Ubah data dan/atau role: `username`, `identityData`, `role`, plus `reason` opsional untuk audit. |
 
 - Username harus unik (409 jika sudah dipakai, termasuk saat dua request balapan).
 - Password minimal 8 karakter, maksimal 72 byte, disimpan sebagai hash bcrypt. Hash tidak pernah muncul di response maupun audit log.
 - Setiap pembuatan user dicatat ke audit trail dengan aksi `user.create` di transaksi yang sama dengan pembuatan akunnya: jika audit gagal, akun tidak jadi dibuat.
+
+### Ubah data dan role (`PATCH /api/users/:userId`)
+
+Update parsial: kirim hanya field yang ingin diubah, minimal satu dari `username`, `identityData`, `role`.
+
+```json
+{ "role": "admin", "identityData": "Budi Santoso", "reason": "Dipromosikan jadi admin" }
+```
+
+```json
+{
+  "message": "User updated",
+  "data": {
+    "user": { "userId": "21", "username": "budi", "identityData": "Budi Santoso", "role": "admin", "accountStatus": "active" },
+    "changedFields": ["role"]
+  }
+}
+```
+
+Validasi:
+
+- Field di luar daftar di atas (`password`, `passwordHash`, `accountStatus`, `userId`, salah ketik, dst.) ditolak **400**, tidak diabaikan diam-diam. Aturan `username`, `identityData`, dan `role` sama dengan `POST /api/users`.
+- `userId` di path harus bilangan bulat positif (400 jika tidak). User tidak ada: **404**.
+- `username` yang dipakai user lain: **409**.
+- Mengirim nilai yang sama dengan nilai saat ini bukan perubahan: respons 200 dengan `changedFields: []` dan pesan `No changes`; tidak ada tulis ke database dan tidak ada catatan audit.
+
+Aturan role (di atas izin owner/admin), semuanya **403**:
+
+- Hanya owner yang boleh mengubah akun owner atau memberi role owner. Admin tidak bisa mengangkat dirinya atau orang lain menjadi owner.
+- Tidak ada yang boleh mengubah role-nya sendiri. Mengubah `username`/`identityData` sendiri tetap boleh.
+
+Audit trail (transaksi yang sama dengan update; jika audit gagal, perubahan dibatalkan):
+
+| Perubahan                  | `action_type`      | `before_value` / `after_value`                          |
+| -------------------------- | ------------------ | ------------------------------------------------------- |
+| `role`                     | `user.role_change` | `{"userId":"21","role":"kasir"}` / `{"userId":"21","role":"admin"}` |
+| `username`, `identityData` | `user.update`      | `{"userId":"21", ...nilai lama}` / `{"userId":"21", ...nilai baru}` |
+
+Satu request yang mengubah data dan role sekaligus menghasilkan dua catatan, masing-masing hanya berisi field miliknya. `reason` (maks 500 karakter) disimpan di kedua catatan. Karena `audit_log` tidak punya kolom target, `userId` akun yang diubah selalu ada di dalam `before_value`/`after_value`.
+
+Konkurensi: `UPDATE` hanya berhasil jika nilai akun masih sama dengan yang dibaca di awal (compare-and-swap). Jika request lain mengubah akun yang sama di antaranya, hasilnya **409** `User was changed by another request, please retry`, sehingga nilai "sebelum" di audit selalu sesuai kondisi sebenarnya.
+
+Role baru berlaku pada request berikutnya, karena `authenticate` membaca role dari database di setiap request.
 
 ## Audit Trail (Append-Only)
 

@@ -40,3 +40,20 @@ export function validateQuery(schema: ZodType) {
     next();
   };
 }
+
+/**
+ * Validates req.params and exposes the parsed value as `res.locals.params`
+ * (same approach as `validateQuery`: the original object is left untouched).
+ */
+export function validateParams(schema: ZodType) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = schema.safeParse(req.params);
+
+    if (!result.success) {
+      throw validationError(result.error);
+    }
+
+    res.locals.params = result.data;
+    next();
+  };
+}

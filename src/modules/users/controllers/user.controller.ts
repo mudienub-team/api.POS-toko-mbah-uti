@@ -11,3 +11,13 @@ export async function create(req: Request, res: Response): Promise<void> {
   const data = await userService.createUser(req.body, req.user!.userId);
   sendSuccess(res, data, "User created", 201);
 }
+
+export async function update(req: Request, res: Response): Promise<void> {
+  const { userId } = res.locals.params as { userId: string };
+  const data = await userService.updateUser(BigInt(userId), req.body, req.user!);
+  sendSuccess(
+    res,
+    data,
+    data.changedFields.length > 0 ? "User updated" : "No changes",
+  );
+}

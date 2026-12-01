@@ -4,12 +4,14 @@ import { AuditAction, recordAudit } from "@/modules/audit/index.js";
 import { UserRole } from "@/shared/constants/roles.js";
 import { AppError } from "@/shared/utils/app-error.js";
 import { hashPassword } from "@/shared/utils/password.js";
+import { revokeUserSessions } from "@/modules/auth/index.js";
 import { AccountStatus } from "../constants/user-status.js";
 import {
   UPDATABLE_USER_FIELDS,
   type CreateUserInput,
   type ListUsersQuery,
   type UpdateUserInput,
+  type UpdateUserStatusInput,
 } from "../schemas/user.schema.js";
 
 /** Public shape of a user. Never includes `passwordHash`. */
@@ -274,4 +276,85 @@ export async function updateUser(
     }
     throw error;
   }
+}
+
+const isActiveStatus = (status: string) =>
+  status.toLowerCase() === AccountStatus.ACTIVE;
+
+/**
+ * Soft-disables or re-enables an account. The record is never deleted: only
+ * `account_status` changes, so history (audit log, sessions) keeps pointing at
+ * a real user.
+ *
+ * One transaction covers the status change, ending the account's active
+ * sessions (on deactivation) and the audit entry, so a failure in any step
+ * rolls back all of them: no account is left disabled with live sessions, and
+ * no change happens without a trace.
+ *
+ * Rules on top of the endpoint permission (owner/admin), all 403:
+ * - nobody may change their own status (prevents locking yourself out);
+ * - only an owner may change an owner account (same as `updateUser`).
+ *
+ * Sending the current status again is not a change: 200, `changed: false`, no
+ * write and no audit entry. The UPDATE is a compare-and-swap on the status
+ * that was read (409 if another request changed it in between).
+ */
+export async function setUserStatus(
+  targetUserId: bigint,
+  input: UpdateUserStatusInput,
+  actor: Express.AuthUser,
+) {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.userAccount.findUnique({
+      where: { userId: targetUserId },
+    });
+    if (!target) {
+      throw new AppError(404, USER_NOT_FOUND);
+    }
+
+    if (actor.userId === target.userId.toString()) {
+      throw new AppError(403, "You cannot change your own account status");
+    }
+    if (actor.role !== UserRole.OWNER && target.role === UserRole.OWNER) {
+      throw new AppError(403, "Only an owner can modify an owner account");
+    }
+
+    const wantActive = input.status === AccountStatus.ACTIVE;
+    if (isActiveStatus(target.accountStatus) === wantActive) {
+      return { user: toUserDto(target), changed: false, revokedSessions: 0 };
+    }
+
+    const written = await tx.userAccount.updateMany({
+      where: { userId: targetUserId, accountStatus: target.accountStatus },
+      data: { accountStatus: input.status },
+    });
+    if (written.count !== 1) {
+      throw new AppError(409, USER_CONCURRENT_UPDATE);
+    }
+    const updated: UserAccount = { ...target, accountStatus: input.status };
+
+    const revokedSessions = wantActive
+      ? 0
+      : await revokeUserSessions(targetUserId, tx);
+
+    await recordAudit(
+      {
+        actorUserId: actor.userId,
+        action: AuditAction.USER_STATUS_CHANGE,
+        before: {
+          userId: targetUserId.toString(),
+          accountStatus: target.accountStatus,
+        },
+        after: {
+          userId: targetUserId.toString(),
+          accountStatus: updated.accountStatus,
+          ...(wantActive ? {} : { revokedSessions }),
+        },
+        reason: input.reason,
+      },
+      tx,
+    );
+
+    return { user: toUserDto(updated), changed: true, revokedSessions };
+  });
 }

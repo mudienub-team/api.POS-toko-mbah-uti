@@ -1,4 +1,5 @@
 import { prisma } from "@/config/database.js";
+import type { Prisma } from "@/generated/prisma/client.js";
 import { config } from "@/config/index.js";
 import { isUserRole } from "@/shared/constants/roles.js";
 import { AuthErrorCode } from "../constants/auth-errors.js";
@@ -242,4 +243,27 @@ async function closeSession(
     // a session ends (logout, idle timeout, token expiry) frees the account.
     data: { sessionStatus: status, endedAt: new Date(), lockedUserId: null },
   });
+}
+
+/**
+ * Ends every active session of a user because the account was deactivated.
+ * Returns how many sessions were ended.
+ *
+ * Pass the `tx` of `prisma.$transaction(...)` so the sessions end atomically
+ * with the status change. Clearing `lockedUserId` releases the single-session
+ * lock, so a kasir is not left locked out after being re-activated.
+ */
+export async function revokeUserSessions(
+  userId: bigint,
+  db: Pick<Prisma.TransactionClient, "userSession"> = prisma,
+): Promise<number> {
+  const { count } = await db.userSession.updateMany({
+    where: { userId, sessionStatus: SessionStatus.ACTIVE },
+    data: {
+      sessionStatus: SessionStatus.REVOKED,
+      endedAt: new Date(),
+      lockedUserId: null,
+    },
+  });
+  return count;
 }

@@ -11,6 +11,7 @@ import {
   createUserSchema,
   listUsersQuerySchema,
   updateUserSchema,
+  updateUserStatusSchema,
   userIdParamSchema,
 } from "../schemas/user.schema.js";
 
@@ -37,6 +38,14 @@ router.patch(
   validateParams(userIdParamSchema),
   validateBody(updateUserSchema),
   userController.update,
+);
+router.patch(
+  "/:userId/status",
+  authenticate,
+  authorize("users:update-status"),
+  validateParams(userIdParamSchema),
+  validateBody(updateUserStatusSchema),
+  userController.setStatus,
 );
 
 export default router;

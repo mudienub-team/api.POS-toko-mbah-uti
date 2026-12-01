@@ -15,8 +15,8 @@
 
 Arsitektur **feature-based dengan layer di dalamnya**: setiap fitur punya folder
 sendiri di `src/modules/<fitur>/`, dan di dalamnya kode dipisah per layer. Kode yang
-dipakai lintas fitur ada di `src/shared/` (juga dipisah per layer). Saat ini baru ada
-modul `auth`.
+dipakai lintas fitur ada di `src/shared/` (juga dipisah per layer). Saat ini ada modul
+`auth` dan `audit`.
 
 ```text
 backend/
@@ -26,6 +26,12 @@ backend/
 ├── src/
 │   ├── config/               # env (zod), config terpusat, koneksi Prisma
 │   ├── modules/
+│   │   ├── audit/            # service audit trail (append-only), tanpa router
+│   │   │   ├── index.ts      # API publik: recordAudit, AuditAction, auditReasonSchema
+│   │   │   ├── constants/    # audit-actions.ts (enum AuditAction)
+│   │   │   ├── schemas/      # audit.schema.ts (validasi alasan)
+│   │   │   ├── services/     # audit.service.ts (recordAudit)
+│   │   │   └── utils/        # serialize.ts (JSON + redaksi kredensial)
 │   │   └── auth/             # satu folder = satu fitur
 │   │       ├── index.ts      # API publik modul (authRoutes, authenticate, skema)
 │   │       ├── routes/       # auth.routes.ts
@@ -156,6 +162,54 @@ npm run prisma:seed
 ```
 
 Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production`.
+
+## Audit Trail (Append-Only)
+
+Setiap perubahan penting dicatat ke tabel `audit_log` lewat satu pintu: `recordAudit()` dari `@/modules/audit/index.js`.
+
+| Kolom            | Isi                                                                 |
+| ---------------- | ------------------------------------------------------------------- |
+| `event_time`     | Waktu kejadian (UTC, diisi aplikasi)                                |
+| `actor_user_id`  | Pelaku (FK ke `user_account`)                                       |
+| `action_type`    | Jenis tindakan, nilainya dari enum `AuditAction`                    |
+| `before_value`   | Snapshot sebelum perubahan (JSON text, `NULL` jika tidak ada)       |
+| `after_value`    | Snapshot sesudah perubahan (JSON text, `NULL` jika tidak ada)       |
+| `reason`         | Alasan perubahan (opsional, maks. 500 karakter)                     |
+
+Contoh pemakaian dari modul mana pun. Teruskan `tx` agar catatan audit ikut commit/rollback bersama perubahan datanya:
+
+```ts
+import { prisma } from "@/config/database.js";
+import { AuditAction, recordAudit } from "@/modules/audit/index.js";
+
+await prisma.$transaction(async (tx) => {
+  const updated = await tx.productVariant.update({ where, data });
+  await recordAudit(
+    {
+      actorUserId: req.user!.userId,
+      action: AuditAction.PRICE_CHANGE,
+      before: { sellingPrice: current.sellingPrice },
+      after: { sellingPrice: updated.sellingPrice },
+      reason: body.reason,
+    },
+    tx,
+  );
+});
+```
+
+- Jenis tindakan baru ditambahkan di `src/modules/audit/constants/audit-actions.ts`.
+- BigInt, Date, dan Decimal otomatis diubah ke string. Key yang mengandung `password`, `secret`, atau `token` diganti `[REDACTED]`, sehingga kredensial tidak pernah masuk ke log.
+- Kegagalan menulis audit **tidak ditelan**: operasi yang diaudit ikut gagal, supaya tidak ada perubahan tanpa jejak.
+- Validasi alasan dari user di request schema dapat memakai `auditReasonSchema`.
+
+### Proteksi append-only
+
+Log hanya boleh ditambah, tidak boleh diubah atau dihapus:
+
+1. **Database**: migrasi `20261130010000_audit_log_append_only` memasang trigger yang menolak `UPDATE`, `DELETE` (termasuk cascade dari tabel lain), dan `TRUNCATE` pada `audit_log` untuk semua client (Prisma, SQL mentah, psql). Error-nya `P0001: audit_log is append-only: <operasi> is not allowed`. Karena itu user yang sudah punya log tidak bisa dihapus atau diubah id-nya.
+2. **Aplikasi**: tidak ada endpoint edit/hapus (modul audit tidak punya router) dan service hanya menyediakan `recordAudit` (insert). Test `tests/modules/audit/append-only.test.ts` menggagalkan build jika ada kode yang memanggil `auditLog.update/delete/upsert`, SQL mentah yang mengubah `audit_log`, atau migrasi yang menghapus trigger.
+
+Batasan: pemilik tabel/superuser database masih bisa menjalankan `DROP TRIGGER`. Untuk proteksi penuh di produksi, pakai role database terpisah untuk aplikasi yang tidak memiliki tabel dan tidak diberi hak `UPDATE`/`DELETE`/`TRUNCATE` pada `audit_log`.
 
 ## Dokumentasi API (Swagger)
 

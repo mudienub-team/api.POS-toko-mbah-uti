@@ -1,6 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
-import type { ZodType } from "zod";
+import type { ZodError, ZodType } from "zod";
 import { AppError } from "@/shared/utils/app-error.js";
+
+function validationError(error: ZodError): AppError {
+  const errors = error.issues.map((issue) => ({
+    field: issue.path.join("."),
+    message: issue.message,
+  }));
+  return new AppError(400, "Validation failed", { errors });
+}
 
 /** Validates req.body and replaces it with the parsed (trimmed/typed) value. */
 export function validateBody(schema: ZodType) {
@@ -8,14 +16,27 @@ export function validateBody(schema: ZodType) {
     const result = schema.safeParse(req.body ?? {});
 
     if (!result.success) {
-      const errors = result.error.issues.map((issue) => ({
-        field: issue.path.join("."),
-        message: issue.message,
-      }));
-      throw new AppError(400, "Validation failed", { errors });
+      throw validationError(result.error);
     }
 
     req.body = result.data;
+    next();
+  };
+}
+
+/**
+ * Validates req.query and exposes the parsed value as `res.locals.query`.
+ * (In Express 5 `req.query` is read-only, so it cannot be replaced.)
+ */
+export function validateQuery(schema: ZodType) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = schema.safeParse(req.query);
+
+    if (!result.success) {
+      throw validationError(result.error);
+    }
+
+    res.locals.query = result.data;
     next();
   };
 }

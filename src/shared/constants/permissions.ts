@@ -1,6 +1,7 @@
 import { UserRole } from "@/shared/constants/roles.js";
 
 const ALL_ROLES = [UserRole.OWNER, UserRole.ADMIN, UserRole.KASIR] as const;
+const OWNER_AND_ADMIN = [UserRole.OWNER, UserRole.ADMIN] as const;
 
 /**
  * Matriks hak akses: satu-satunya tempat yang menentukan role mana yang boleh
@@ -16,6 +17,8 @@ const ALL_ROLES = [UserRole.OWNER, UserRole.ADMIN, UserRole.KASIR] as const;
 export const ACCESS_MATRIX = {
   "auth:logout": ALL_ROLES,
   "auth:me": ALL_ROLES,
+  "users:list": OWNER_AND_ADMIN,
+  "users:create": OWNER_AND_ADMIN,
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof ACCESS_MATRIX;

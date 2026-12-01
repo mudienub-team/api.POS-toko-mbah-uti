@@ -9,6 +9,11 @@ import {
   loginSchema,
   meResponseDataSchema,
 } from "@/modules/auth/index.js";
+import {
+  createUserResponseDataSchema,
+  createUserSchema,
+  userListResponseDataSchema,
+} from "@/modules/users/index.js";
 
 /**
  * Spec OpenAPI 3.1 dibangun dari skema zod yang sama dengan yang dipakai
@@ -64,6 +69,7 @@ export function buildOpenApiDocument() {
     tags: [
       { name: "Health", description: "Status layanan" },
       { name: "Auth", description: "Login, logout, dan sesi" },
+      { name: "Users", description: "Manajemen akun pengguna (owner dan admin)" },
     ],
     components: {
       securitySchemes: {
@@ -146,6 +152,55 @@ export function buildOpenApiDocument() {
             },
             "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
             "403": errorResponse("Role tidak memiliki izin"),
+          },
+        },
+      },
+      "/api/users": {
+        get: {
+          tags: ["Users"],
+          summary: "Daftar pengguna",
+          description:
+            "Hanya role owner dan admin. Mendukung paginasi (`page`, `limit`), filter `role`, dan pencarian `search` pada username/nama. Hash password tidak pernah dikembalikan.",
+          security: bearerSecurity,
+          parameters: [
+            { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+            {
+              name: "limit",
+              in: "query",
+              schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+            },
+            { name: "role", in: "query", schema: { type: "string", enum: ["kasir", "admin", "owner"] } },
+            { name: "search", in: "query", schema: { type: "string", maxLength: 100 } },
+          ],
+          responses: {
+            "200": {
+              description: "Daftar pengguna",
+              content: jsonContent(apiResponseSchema(userListResponseDataSchema)),
+            },
+            "400": errorResponse("Query tidak valid", validationErrorResponseSchema),
+            "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
+            "403": errorResponse("Role tidak memiliki izin"),
+          },
+        },
+        post: {
+          tags: ["Users"],
+          summary: "Tambah pengguna",
+          description:
+            "Hanya role owner dan admin. Username harus unik, password di-hash dengan bcrypt, dan aksi dicatat ke audit trail (`user.create`) dalam transaksi yang sama.",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: jsonContent(createUserSchema, "input"),
+          },
+          responses: {
+            "201": {
+              description: "Pengguna dibuat",
+              content: jsonContent(apiResponseSchema(createUserResponseDataSchema)),
+            },
+            "400": errorResponse("Validasi gagal", validationErrorResponseSchema),
+            "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
+            "403": errorResponse("Role tidak memiliki izin"),
+            "409": errorResponse("Username sudah dipakai"),
           },
         },
       },

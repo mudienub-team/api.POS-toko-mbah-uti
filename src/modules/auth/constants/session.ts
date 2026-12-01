@@ -10,6 +10,8 @@ export enum SessionStatus {
   ENDED = "ended",
   /** Ended by the server (idle timeout). */
   EXPIRED = "expired",
+  /** Ended by the server because the account was deactivated. */
+  REVOKED = "revoked",
 }
 
 /**

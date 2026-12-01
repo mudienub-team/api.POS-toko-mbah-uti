@@ -14,6 +14,8 @@ import {
   createUserSchema,
   updateUserResponseDataSchema,
   updateUserSchema,
+  updateUserStatusResponseDataSchema,
+  updateUserStatusSchema,
   userListResponseDataSchema,
 } from "@/modules/users/index.js";
 
@@ -243,6 +245,47 @@ export function buildOpenApiDocument() {
             "404": errorResponse("Pengguna tidak ditemukan"),
             "409": errorResponse(
               "Username sudah dipakai, atau akun diubah request lain secara bersamaan (ulangi request)",
+            ),
+          },
+        },
+      },
+      "/api/users/{userId}/status": {
+        patch: {
+          tags: ["Users"],
+          summary: "Aktifkan / nonaktifkan akun (soft disable)",
+          description:
+            "Mengubah `account_status` menjadi `active` atau `inactive` tanpa menghapus record. " +
+            "Saat dinonaktifkan, semua sesi aktif akun itu diakhiri (`session_status = revoked`, lock single-session kasir dilepas) sehingga token yang beredar langsung ditolak 401, " +
+            "dan login ditolak 403 sampai akun diaktifkan lagi. Mengaktifkan kembali tidak menghidupkan sesi lama; user harus login ulang. " +
+            "Perubahan status, penutupan sesi, dan catatan audit `user.status_change` (nilai sebelum/sesudah, jumlah sesi yang diakhiri, dan `reason` bila diisi) berjalan dalam satu transaksi: jika salah satu gagal, semuanya dibatalkan. " +
+            "Mengirim status yang sama dengan saat ini bukan perubahan (200, `changed: false`, tanpa audit). " +
+            "Hanya role owner dan admin. Aturan tambahan (403): tidak boleh mengubah status akun sendiri, dan hanya owner yang boleh mengubah akun owner.",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "string", pattern: "^[1-9][0-9]*$" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonContent(updateUserStatusSchema, "input"),
+          },
+          responses: {
+            "200": {
+              description: "Status diubah (atau sudah sama)",
+              content: jsonContent(apiResponseSchema(updateUserStatusResponseDataSchema)),
+            },
+            "400": errorResponse("Validasi gagal", validationErrorResponseSchema),
+            "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
+            "403": errorResponse(
+              "Role tidak memiliki izin, mengubah status akun sendiri, atau akun owner diubah oleh non-owner",
+            ),
+            "404": errorResponse("Pengguna tidak ditemukan"),
+            "409": errorResponse(
+              "Akun diubah request lain secara bersamaan (ulangi request)",
             ),
           },
         },

@@ -10,6 +10,7 @@ export enum AuditAction {
   USER_CREATE = "user.create",
   USER_UPDATE = "user.update",
   USER_ROLE_CHANGE = "user.role_change",
+  USER_STATUS_CHANGE = "user.status_change",
   PRICE_CHANGE = "price.change",
   STOCK_ADJUSTMENT = "stock.adjustment",
 }

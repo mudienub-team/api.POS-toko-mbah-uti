@@ -2,6 +2,7 @@ import { z } from "zod";
 import { UserRole } from "@/shared/constants/roles.js";
 import { userRoleSchema } from "@/modules/auth/index.js";
 import { auditReasonSchema } from "@/modules/audit/index.js";
+import { AccountStatus } from "../constants/user-status.js";
 
 export const USER_LIST_DEFAULT_LIMIT = 20;
 export const USER_LIST_MAX_LIMIT = 100;
@@ -61,6 +62,18 @@ export const updateUserSchema = z
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
+/**
+ * Body of PATCH /users/:userId/status. Strict, like `updateUserSchema`:
+ * unknown keys are rejected instead of silently ignored.
+ */
+export const updateUserStatusSchema = z.strictObject({
+  status: z.enum(AccountStatus, { error: "must be one of: active, inactive" }),
+  /** Optional note stored with the audit entry of this change. */
+  reason: auditReasonSchema.optional(),
+});
+
+export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
+
 const MAX_BIGINT = 9223372036854775807n; // user_id is BIGINT in PostgreSQL
 
 export const userIdParamSchema = z.object({
@@ -113,4 +126,13 @@ export const updateUserResponseDataSchema = z.object({
   changedFields: z
     .array(z.enum(UPDATABLE_USER_FIELDS))
     .describe("Field yang benar-benar berubah. Kosong jika tidak ada perubahan."),
+});
+
+export const updateUserStatusResponseDataSchema = z.object({
+  user: userResponseSchema,
+  changed: z.boolean().describe("False jika status sudah sama (tanpa perubahan dan tanpa audit)."),
+  revokedSessions: z
+    .number()
+    .int()
+    .describe("Jumlah sesi aktif yang diakhiri. Selalu 0 saat akun diaktifkan kembali."),
 });

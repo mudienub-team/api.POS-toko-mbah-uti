@@ -165,13 +165,14 @@ Aman dijalankan berulang (upsert) dan menolak berjalan jika `NODE_ENV=production
 
 ## Manajemen Pengguna
 
-Hanya role **owner** dan **admin** yang boleh mengakses endpoint ini (kasir mendapat 403). Izinnya ada di `ACCESS_MATRIX` (`users:list`, `users:create`, `users:update`).
+Hanya role **owner** dan **admin** yang boleh mengakses endpoint ini (kasir mendapat 403). Izinnya ada di `ACCESS_MATRIX` (`users:list`, `users:create`, `users:update`, `users:update-status`).
 
 | Method | Path         | Keterangan                                                                 |
 | ------ | ------------ | -------------------------------------------------------------------------- |
 | GET    | `/api/users` | Daftar pengguna. Query: `page`, `limit` (maks 100), `role`, `search`.      |
 | POST   | `/api/users` | Tambah pengguna: `username`, `identityData`, `password`, `role` (`kasir`/`admin`/`owner`). |
 | PATCH  | `/api/users/:userId` | Ubah data dan/atau role: `username`, `identityData`, `role`, plus `reason` opsional untuk audit. |
+| PATCH  | `/api/users/:userId/status` | Aktifkan/nonaktifkan akun (soft disable): `status` (`active`/`inactive`), plus `reason` opsional. |
 
 - Username harus unik (409 jika sudah dipakai, termasuk saat dua request balapan).
 - Password minimal 8 karakter, maksimal 72 byte, disimpan sebagai hash bcrypt. Hash tidak pernah muncul di response maupun audit log.
@@ -219,6 +220,38 @@ Satu request yang mengubah data dan role sekaligus menghasilkan dua catatan, mas
 Konkurensi: `UPDATE` hanya berhasil jika nilai akun masih sama dengan yang dibaca di awal (compare-and-swap). Jika request lain mengubah akun yang sama di antaranya, hasilnya **409** `User was changed by another request, please retry`, sehingga nilai "sebelum" di audit selalu sesuai kondisi sebenarnya.
 
 Role baru berlaku pada request berikutnya, karena `authenticate` membaca role dari database di setiap request.
+
+### Nonaktifkan / aktifkan akun (`PATCH /api/users/:userId/status`)
+
+Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang berubah, sehingga audit log dan riwayat sesi tetap menunjuk ke user yang nyata.
+
+```json
+{ "status": "inactive", "reason": "Karyawan resign" }
+```
+
+```json
+{
+  "message": "User deactivated",
+  "data": {
+    "user": { "userId": "21", "username": "budi", "identityData": "Budi Santoso", "role": "kasir", "accountStatus": "inactive" },
+    "changed": true,
+    "revokedSessions": 1
+  }
+}
+```
+
+- `status` wajib dan hanya boleh `active` atau `inactive`; `reason` opsional (maks 500 karakter). Field lain ditolak **400**. User tidak ada: **404**.
+- **Sesi otomatis diinvalidasi.** Saat dinonaktifkan, semua sesi `active` milik akun itu ditandai `revoked` (`ended_at` terisi) dan `locked_user_id` dikosongkan. Token yang masih beredar langsung ditolak **401**, dan login ditolak **403** (`Account is not active`) sampai akun diaktifkan lagi. Mengaktifkan kembali **tidak** menghidupkan sesi lama: user harus login ulang. `revokedSessions` di response berisi jumlah sesi yang diakhiri.
+- **Audit trail.** Satu catatan `user.status_change` per perubahan, di transaksi yang sama dengan perubahan status dan penutupan sesi (jika salah satu gagal, semuanya dibatalkan):
+
+| `action_type`        | `before_value`                                  | `after_value`                                                          |
+| -------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `user.status_change` | `{"userId":"21","accountStatus":"active"}`      | `{"userId":"21","accountStatus":"inactive","revokedSessions":1}` (`revokedSessions` hanya saat dinonaktifkan) |
+
+- Mengirim status yang sama dengan saat ini bukan perubahan: **200**, `changed: false`, pesan `No changes`, tanpa tulis database dan tanpa audit.
+- Aturan tambahan (di atas izin owner/admin), semuanya **403**: tidak boleh mengubah status akun sendiri (mencegah mengunci diri), dan hanya owner yang boleh mengubah akun owner.
+- Konkurensi: `UPDATE` adalah compare-and-swap pada status yang dibaca; jika request lain mengubahnya lebih dulu, hasilnya **409**.
+- Tidak ada migrasi: `account_status` dan `session_status` adalah kolom string biasa.
 
 ## Audit Trail (Append-Only)
 

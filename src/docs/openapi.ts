@@ -41,6 +41,7 @@ import {
   createSupplierSchema,
   replaceSupplierSchema,
   updateSupplierSchema,
+  updateSupplierStatusSchema,
 } from "@/modules/suppliers/index.js";
 import {
   createBrandSchema,
@@ -237,7 +238,15 @@ function supplierPaths() {
     [item]: {
       get: operation(S, "Detail supplier beserta produk dipasok", item),
       put: operation(S, "Ganti data supplier (admin)", item, replaceSupplierSchema),
-      patch: operation(S, "Ubah atau nonaktifkan supplier (admin)", item, updateSupplierSchema),
+      patch: operation(S, "Ubah data supplier (admin)", item, updateSupplierSchema),
+    },
+    [`${item}/status`]: {
+      patch: operation(
+        S,
+        "Nonaktifkan atau aktifkan supplier (admin)",
+        `${item}/status`,
+        updateSupplierStatusSchema,
+      ),
     },
   };
 }

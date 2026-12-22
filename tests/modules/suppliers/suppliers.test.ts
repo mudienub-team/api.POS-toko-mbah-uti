@@ -218,4 +218,101 @@ describe("supplier API", () => {
 
     expect(res.status).toBe(403);
   });
+
+  it("lists only active suppliers when filtering by status", async () => {
+    db.supplier.count.mockResolvedValue(1);
+    db.supplier.findMany.mockResolvedValue([supplier()]);
+
+    const res = await request(app)
+      .get("/api/suppliers?status=active&search=agen")
+      .set("Authorization", tokenFor("admin"));
+
+    expect(res.status).toBe(200);
+    const where = expect.objectContaining({ supplierStatus: "active" });
+    expect(db.supplier.count).toHaveBeenCalledWith({ where });
+    expect(db.supplier.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+  });
+
+  it("deactivates a supplier, keeps its product links and audits the change", async () => {
+    db.supplier.findUnique
+      .mockResolvedValueOnce(supplier())
+      .mockResolvedValue(supplier({ supplierStatus: "inactive" }));
+
+    const res = await request(app)
+      .patch("/api/suppliers/1/status")
+      .set("Authorization", tokenFor("admin"))
+      .send({ status: "inactive", reason: "Contract ended" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Supplier deactivated");
+    expect(db.supplier.update).toHaveBeenCalledWith({
+      where: { supplierId: 1n },
+      data: { supplierStatus: "inactive" },
+    });
+    expect(db.supplierProduct.deleteMany).not.toHaveBeenCalled();
+    expect(auditActions()).toEqual(["supplier.status_change"]);
+    const [[{ data }]] = db.auditLog.create.mock.calls;
+    expect(data.reason).toBe("Contract ended");
+    expect(JSON.stringify(data.beforeValue)).toContain("active");
+    expect(JSON.stringify(data.afterValue)).toContain("inactive");
+  });
+
+  it("reactivates an inactive supplier", async () => {
+    db.supplier.findUnique
+      .mockResolvedValueOnce(supplier({ supplierStatus: "inactive" }))
+      .mockResolvedValue(supplier());
+
+    const res = await request(app)
+      .patch("/api/suppliers/1/status")
+      .set("Authorization", tokenFor("admin"))
+      .send({ status: "active" });
+
+    expect(res.body.message).toBe("Supplier activated");
+    expect(auditActions()).toEqual(["supplier.status_change"]);
+  });
+
+  it("writes nothing when the status is already set", async () => {
+    const res = await request(app)
+      .patch("/api/suppliers/1/status")
+      .set("Authorization", tokenFor("admin"))
+      .send({ status: "active" });
+
+    expect(res.body.message).toBe("No changes");
+    expect(db.supplier.update).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { status: "deleted" }, { status: "inactive", phone: "0812345678" }])(
+    "returns 400 for status body %o",
+    async (body) => {
+      const res = await request(app)
+        .patch("/api/suppliers/1/status")
+        .set("Authorization", tokenFor("admin"))
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(db.supplier.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 404 when changing the status of an unknown supplier", async () => {
+    db.supplier.findUnique.mockResolvedValue(null);
+
+    const res = await request(app)
+      .patch("/api/suppliers/9/status")
+      .set("Authorization", tokenFor("admin"))
+      .send({ status: "inactive" });
+
+    expect(res.status).toBe(404);
+  });
+
+  it.each(["owner", "kasir"])("does not let %s change a supplier status", async (role) => {
+    const res = await request(app)
+      .patch("/api/suppliers/1/status")
+      .set("Authorization", tokenFor(role))
+      .send({ status: "inactive" });
+
+    expect(res.status).toBe(403);
+    expect(db.supplier.update).not.toHaveBeenCalled();
+  });
 });

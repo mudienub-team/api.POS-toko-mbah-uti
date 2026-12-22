@@ -64,6 +64,12 @@ export const updateSupplierSchema = z
     path: ["body"],
   });
 
+/** Body of PATCH /suppliers/:supplierId/status. */
+export const updateSupplierStatusSchema = z.strictObject({
+  status: z.enum(RecordStatus, { error: "must be one of: active, inactive" }),
+  reason: auditReasonSchema.optional(),
+});
+
 export const supplierParamSchema = z.object({ supplierId: idField });
 
 export const listSuppliersQuerySchema = z.object({

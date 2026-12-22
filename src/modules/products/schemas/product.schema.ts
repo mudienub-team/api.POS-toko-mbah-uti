@@ -1,23 +1,7 @@
 import { z } from "zod";
 import { auditReasonSchema } from "@/modules/audit/index.js";
+import { decimal, idField, paginationFields, text } from "@/shared/schemas/fields.js";
 import { PriceRequestStatus, RecordStatus } from "../constants/statuses.js";
-
-const MAX_BIGINT = 9223372036854775807n;
-
-const idField = z
-  .union([z.string(), z.number().int()], { error: "is required" })
-  .transform(String)
-  .refine((v) => /^[1-9][0-9]{0,18}$/.test(v) && BigInt(v) <= MAX_BIGINT, "must be a positive integer");
-
-const text = (max: number) =>
-  z.string({ error: "is required" }).trim().min(1, "is required").max(max, `must be at most ${max} characters`);
-
-/** JSON number with limited decimals, matching the Decimal column scale. */
-const decimal = (scale: number, max: number) =>
-  z
-    .number({ error: "must be a number" })
-    .max(max, `must be at most ${max}`)
-    .refine((v) => Number(v.toFixed(scale)) === v, `must have at most ${scale} decimal places`);
 
 const MAX_PRICE = 1_000_000_000_000;
 const MAX_QUANTITY = 1_000_000_000;
@@ -132,13 +116,8 @@ export const batchParamSchema = z.object({
 });
 export const requestParamSchema = z.object({ requestId: idField });
 
-const pagination = {
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-};
-
 export const listProductsQuerySchema = z.object({
-  ...pagination,
+  ...paginationFields,
   search: z.string().trim().max(100).optional(),
   categoryId: idField.optional(),
   brandId: idField.optional(),
@@ -146,12 +125,12 @@ export const listProductsQuerySchema = z.object({
 });
 
 export const listBatchesQuerySchema = z.object({
-  ...pagination,
+  ...paginationFields,
   status: z.enum(RecordStatus).optional(),
 });
 
 export const listPriceRequestsQuerySchema = z.object({
-  ...pagination,
+  ...paginationFields,
   status: z.enum(PriceRequestStatus).optional(),
   variantId: idField.optional(),
 });

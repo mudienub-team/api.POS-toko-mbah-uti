@@ -24,6 +24,9 @@ export enum AuditAction {
   BATCH_TRACKING_CHANGE = "product.batch_tracking_change",
   BATCH_CREATE = "batch.create",
   BATCH_UPDATE = "batch.update",
+  SUPPLIER_CREATE = "supplier.create",
+  SUPPLIER_UPDATE = "supplier.update",
+  SUPPLIER_STATUS_CHANGE = "supplier.status_change",
 }
 
 const ACTION_VALUES: readonly string[] = Object.values(AuditAction);

@@ -32,6 +32,12 @@ export const ACCESS_MATRIX = {
   "batches:update": [UserRole.ADMIN],
   // Batches are only soft-disabled, like products.
   "batches:delete": [],
+  // Supplier data contains purchase prices, so cashiers have no access.
+  "suppliers:read": OWNER_AND_ADMIN,
+  "suppliers:create": [UserRole.ADMIN],
+  "suppliers:update": [UserRole.ADMIN],
+  // Suppliers are only soft-disabled, like products.
+  "suppliers:delete": [],
   "price-requests:list": OWNER_AND_ADMIN,
   "price-requests:create": [UserRole.ADMIN],
   "price-requests:review": [UserRole.OWNER],

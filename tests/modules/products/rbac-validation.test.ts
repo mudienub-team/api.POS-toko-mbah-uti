@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createVariantSchema, updateVariantSchema } from "@/modules/products/index.js";
 import { ACCESS_MATRIX } from "@/shared/constants/permissions.js";
 import { UserRole } from "@/shared/constants/roles.js";
+
+// The products module reaches the database config on import; mock it so no
+// database or generated Prisma client is needed.
+vi.mock("@/config/database.js", () => ({ prisma: {}, isDatabaseHealthy: vi.fn() }));
 
 const variant = {
   variantName: "Pcs",

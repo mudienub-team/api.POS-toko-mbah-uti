@@ -33,9 +33,22 @@ const db = vi.hoisted(() => {
 vi.mock("@/config/database.js", () => ({ isDatabaseHealthy: vi.fn(), prisma: db }));
 
 import app from "@/app.js";
-import { Prisma } from "@/generated/prisma/client.js";
 
-const decimal = (value: number) => new Prisma.Decimal(value);
+// Stands in for Prisma.Decimal: CI runs the tests without a generated Prisma client.
+class FakeDecimal {
+  constructor(private readonly value: number) {}
+  equals(other: number) {
+    return this.value === other;
+  }
+  toString() {
+    return String(this.value);
+  }
+  toJSON() {
+    return this.toString();
+  }
+}
+
+const decimal = (value: number) => new FakeDecimal(value);
 
 const variant = (overrides: Record<string, unknown> = {}) => ({
   variantId: 5n,

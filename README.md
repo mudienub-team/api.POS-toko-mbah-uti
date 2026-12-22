@@ -253,6 +253,26 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 - Konkurensi: `UPDATE` adalah compare-and-swap pada status yang dibaca; jika request lain mengubahnya lebih dulu, hasilnya **409**.
 - Tidak ada migrasi: `account_status` dan `session_status` adalah kolom string biasa.
 
+## Master Produk, Varian, dan Persetujuan Harga
+
+| Method | Path | Role |
+| --- | --- | --- |
+| GET | `/api/products`, `/api/products/:productId` | semua (kasir: hanya yang aktif, tanpa harga beli dan supplier) |
+| POST | `/api/products`, `/api/products/:productId/variants` | admin |
+| PUT, PATCH | `/api/products/:productId` | admin |
+| PATCH | `/api/products/:productId/variants/:variantId` | admin (tanpa `sellingPrice`) |
+| PATCH | `.../status` (produk atau varian) | admin |
+| GET | `/api/price-change-requests` | owner, admin |
+| POST | `/api/price-change-requests` | admin (`variantId`, `sellingPrice`, `reason`), respons 202 |
+| PATCH | `/api/price-change-requests/:requestId/approve` | owner |
+| PATCH | `/api/price-change-requests/:requestId/reject` | owner (`rejectionReason` wajib) |
+
+- Query daftar produk: `search`, `categoryId`, `brandId`, `status`, `page`, `limit`.
+- Tidak ada hapus permanen (`DELETE` selalu 403).
+- Hanya boleh satu pengajuan `PENDING` per varian (409).
+- Setiap perubahan dicatat ke `audit_log` dalam transaksi yang sama.
+- `categoryId`, `brandId`, dan `supplierId` harus sudah ada di database.
+
 ## Audit Trail (Append-Only)
 
 Setiap perubahan penting dicatat ke tabel `audit_log` lewat satu pintu: `recordAudit()` dari `@/modules/audit/index.js`.

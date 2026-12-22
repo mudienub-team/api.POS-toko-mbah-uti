@@ -18,6 +18,17 @@ import {
   updateUserStatusSchema,
   userListResponseDataSchema,
 } from "@/modules/users/index.js";
+import {
+  approvePriceRequestSchema,
+  createPriceRequestSchema,
+  createProductSchema,
+  createVariantSchema,
+  rejectPriceRequestSchema,
+  replaceProductSchema,
+  updateProductSchema,
+  updateStatusSchema,
+  updateVariantSchema,
+} from "@/modules/products/index.js";
 
 /**
  * Spec OpenAPI 3.1 dibangun dari skema zod yang sama dengan yang dipakai
@@ -59,6 +70,77 @@ const errorResponse = (description: string, schema: z.ZodType = errorResponseSch
 
 const bearerSecurity = [{ bearerAuth: [] }];
 
+const operation = (tag: string, summary: string, path: string, body?: z.ZodType, success = "200") => ({
+  tags: [tag],
+  summary,
+  security: bearerSecurity,
+  parameters: [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+    name,
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  })),
+  ...(body ? { requestBody: { required: true, content: jsonContent(body, "input") } } : {}),
+  responses: {
+    [success]: { description: "Berhasil" },
+    "400": errorResponse("Validasi gagal", validationErrorResponseSchema),
+    "401": errorResponse("Token tidak ada, tidak valid, atau sesi berakhir"),
+    "403": errorResponse("Role tidak memiliki izin"),
+    "404": errorResponse("Data tidak ditemukan"),
+    "409": errorResponse("Konflik data"),
+  },
+});
+
+const listParameters = (names: string[]) =>
+  names.map((name) => ({ name, in: "query", schema: { type: "string" } }));
+
+function productPaths() {
+  const P = "Products";
+  const R = "Price Change Requests";
+  const item = "/api/products/{productId}";
+  const variant = `${item}/variants/{variantId}`;
+  const requests = "/api/price-change-requests";
+  return {
+    "/api/products": {
+      get: {
+        ...operation(P, "Daftar produk (cari dan filter)", "/api/products"),
+        parameters: listParameters(["page", "limit", "search", "categoryId", "brandId", "status"]),
+      },
+      post: operation(P, "Tambah produk beserta varian (admin)", "/api/products", createProductSchema, "201"),
+    },
+    [item]: {
+      get: operation(P, "Detail produk", item),
+      put: operation(P, "Ganti atribut produk (admin)", item, replaceProductSchema),
+      patch: operation(P, "Ubah atribut produk (admin)", item, updateProductSchema),
+    },
+    [`${item}/status`]: {
+      patch: operation(P, "Aktif/nonaktifkan produk (admin)", item, updateStatusSchema),
+    },
+    [`${item}/variants`]: {
+      post: operation(P, "Tambah varian (admin)", item, createVariantSchema, "201"),
+    },
+    [variant]: {
+      patch: operation(P, "Ubah varian tanpa harga jual (admin)", variant, updateVariantSchema),
+    },
+    [`${variant}/status`]: {
+      patch: operation(P, "Aktif/nonaktifkan varian (admin)", variant, updateStatusSchema),
+    },
+    [requests]: {
+      get: {
+        ...operation(R, "Riwayat pengajuan harga (owner, admin)", requests),
+        parameters: listParameters(["page", "limit", "status", "variantId"]),
+      },
+      post: operation(R, "Ajukan perubahan harga jual (admin)", requests, createPriceRequestSchema, "202"),
+    },
+    [`${requests}/{requestId}/approve`]: {
+      patch: operation(R, "Setujui (owner)", `${requests}/{requestId}`, approvePriceRequestSchema),
+    },
+    [`${requests}/{requestId}/reject`]: {
+      patch: operation(R, "Tolak (owner)", `${requests}/{requestId}`, rejectPriceRequestSchema),
+    },
+  };
+}
+
 export function buildOpenApiDocument() {
   return {
     openapi: "3.1.0",
@@ -81,6 +163,7 @@ export function buildOpenApiDocument() {
       },
     },
     paths: {
+      ...productPaths(),
       "/api/health": {
         get: {
           tags: ["Health"],

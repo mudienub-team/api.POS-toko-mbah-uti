@@ -21,6 +21,15 @@ export const ACCESS_MATRIX = {
   "users:create": OWNER_AND_ADMIN,
   "users:update": OWNER_AND_ADMIN,
   "users:update-status": OWNER_AND_ADMIN,
+  "products:read": ALL_ROLES,
+  "products:create": [UserRole.ADMIN],
+  "products:update": [UserRole.ADMIN],
+  "products:update-status": [UserRole.ADMIN],
+  // Nobody may hard-delete: products are only soft-disabled.
+  "products:delete": [],
+  "price-requests:list": OWNER_AND_ADMIN,
+  "price-requests:create": [UserRole.ADMIN],
+  "price-requests:review": [UserRole.OWNER],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof ACCESS_MATRIX;

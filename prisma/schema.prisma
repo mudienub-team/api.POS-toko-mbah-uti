@@ -59,6 +59,7 @@ model ProductVariant {
   supplierProducts SupplierProduct[]
   barcodes         Barcode[]
   batches          ProductBatch[]
+  priceRequests    PriceChangeRequest[]
 
   @@index([productId])
   @@map("product_variant")
@@ -133,6 +134,9 @@ model UserAccount {
   sessions  UserSession[]
   auditLogs AuditLog[]
 
+  requestedPriceChanges PriceChangeRequest[] @relation("PriceRequester")
+  reviewedPriceChanges  PriceChangeRequest[] @relation("PriceReviewer")
+
   @@map("user_account")
 }
 
@@ -170,4 +174,28 @@ model AuditLog {
   @@index([actorUserId])
   @@index([eventTime])
   @@map("audit_log")
+}
+
+// At most one PENDING request per variant is enforced by a partial unique index
+// created in the `add_price_change_requests` migration.
+model PriceChangeRequest {
+  requestId       BigInt    @id @default(autoincrement()) @map("request_id")
+  variantId       BigInt    @map("variant_id")
+  currentPrice    Decimal   @map("current_price") @db.Decimal(18, 2)
+  proposedPrice   Decimal   @map("proposed_price") @db.Decimal(18, 2)
+  reason          String
+  status          String
+  requestedById   BigInt    @map("requested_by")
+  requestedAt     DateTime  @default(now()) @map("requested_at") @db.Timestamp(6)
+  reviewedById    BigInt?   @map("reviewed_by")
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamp(6)
+  rejectionReason String?   @map("rejection_reason")
+
+  variant     ProductVariant @relation(fields: [variantId], references: [variantId])
+  requestedBy UserAccount    @relation("PriceRequester", fields: [requestedById], references: [userId])
+  reviewedBy  UserAccount?   @relation("PriceReviewer", fields: [reviewedById], references: [userId])
+
+  @@index([variantId])
+  @@index([status])
+  @@map("price_change_requests")
 }

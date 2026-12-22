@@ -12,6 +12,14 @@ export enum AuditAction {
   USER_ROLE_CHANGE = "user.role_change",
   USER_STATUS_CHANGE = "user.status_change",
   PRICE_CHANGE = "price.change",
+  PRICE_CHANGE_REQUEST = "price.change_request",
+  PRICE_CHANGE_REJECT = "price.change_reject",
+  PRODUCT_CREATE = "product.create",
+  PRODUCT_UPDATE = "product.update",
+  PRODUCT_STATUS_CHANGE = "product.status_change",
+  VARIANT_CREATE = "variant.create",
+  VARIANT_UPDATE = "variant.update",
+  VARIANT_STATUS_CHANGE = "variant.status_change",
   STOCK_ADJUSTMENT = "stock.adjustment",
 }
 

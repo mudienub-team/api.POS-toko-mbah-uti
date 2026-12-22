@@ -130,6 +130,46 @@ export const updateBarcodeSchema = z
   .extend({ reason: auditReasonSchema.optional() })
   .refine(hasChange, NO_CHANGE);
 
+export const generateBarcodeSchema = z.strictObject({ reason: auditReasonSchema.optional() });
+
+const MAX_LABEL_COPIES = 500;
+const MAX_TOTAL_COPIES = 1000;
+
+const wholeNumber = (min: number, max: number) =>
+  z
+    .number({ error: "must be a number" })
+    .int("must be a whole number")
+    .min(min, `must be at least ${min}`)
+    .max(max, `must be at most ${max}`);
+
+const labelSize = (min: number, max: number) =>
+  decimal(1, max).min(min, `must be at least ${min}`);
+
+export const printLabelsSchema = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        variantId: idField,
+        barcodeId: idField.optional(),
+        copies: wholeNumber(1, MAX_LABEL_COPIES).default(1),
+      }),
+    )
+    .min(1, "at least one item is required")
+    .max(100)
+    .refine(
+      (items) => items.reduce((total, item) => total + item.copies, 0) <= MAX_TOTAL_COPIES,
+      `total copies must be at most ${MAX_TOTAL_COPIES}`,
+    ),
+  /** Physical label stock and printer resolution. */
+  label: z
+    .strictObject({
+      widthMm: labelSize(30, 100).default(40),
+      heightMm: labelSize(20, 100).default(30),
+      dpi: wholeNumber(150, 600).default(203),
+    })
+    .prefault({}),
+});
+
 export const barcodeParamSchema = z.object({
   productId: idField,
   variantId: idField,
@@ -178,4 +218,6 @@ export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
 export type UpdateBatchTrackingInput = z.infer<typeof updateBatchTrackingSchema>;
 export type CreateBarcodeInput = z.infer<typeof createBarcodeSchema>;
 export type UpdateBarcodeInput = z.infer<typeof updateBarcodeSchema>;
+export type GenerateBarcodeInput = z.infer<typeof generateBarcodeSchema>;
+export type PrintLabelsInput = z.infer<typeof printLabelsSchema>;
 export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;

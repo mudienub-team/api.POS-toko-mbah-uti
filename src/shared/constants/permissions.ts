@@ -41,6 +41,7 @@ export const ACCESS_MATRIX = {
   "barcodes:create": [UserRole.ADMIN],
   "barcodes:update": [UserRole.ADMIN],
   "barcodes:delete": [],
+  "barcodes:print": OWNER_AND_ADMIN,
   // Supplier data contains purchase prices, so cashiers have no access.
   "suppliers:read": OWNER_AND_ADMIN,
   "suppliers:create": [UserRole.ADMIN],

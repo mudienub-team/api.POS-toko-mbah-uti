@@ -21,6 +21,8 @@ import {
 import {
   approvePriceRequestSchema,
   createBarcodeSchema,
+  generateBarcodeSchema,
+  printLabelsSchema,
   replaceBarcodeSchema,
   createBatchSchema,
   createPriceRequestSchema,
@@ -195,6 +197,23 @@ function barcodePaths() {
     [collection]: {
       get: operation(B, "Daftar barcode varian", collection),
       post: operation(B, "Daftarkan barcode (admin)", collection, createBarcodeSchema, "201"),
+    },
+    [`${collection}/generate`]: {
+      post: operation(
+        B,
+        "Generate barcode internal EAN-13 (admin); 200 jika sudah ada",
+        `${collection}/generate`,
+        generateBarcodeSchema,
+        "201",
+      ),
+    },
+    "/api/products/barcode-labels": {
+      post: operation(
+        B,
+        "Payload cetak label SVG (owner, admin)",
+        "/api/products/barcode-labels",
+        printLabelsSchema,
+      ),
     },
     [item]: {
       put: operation(B, "Ganti barcode (admin)", item, replaceBarcodeSchema),

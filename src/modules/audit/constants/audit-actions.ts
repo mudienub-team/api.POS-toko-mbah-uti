@@ -26,6 +26,7 @@ export enum AuditAction {
   BATCH_UPDATE = "batch.update",
   BARCODE_CREATE = "barcode.create",
   BARCODE_UPDATE = "barcode.update",
+  BARCODE_GENERATE = "barcode.generate",
   CATEGORY_CREATE = "category.create",
   CATEGORY_UPDATE = "category.update",
   BRAND_CREATE = "brand.create",

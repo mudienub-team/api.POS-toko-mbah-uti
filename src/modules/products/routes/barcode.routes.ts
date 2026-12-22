@@ -20,6 +20,8 @@ const item = `${collection}/:barcodeId`;
 router.get(lookup, ...read, valueParams, controller.lookup);
 router.get(collection, ...read, variantParams, controller.list);
 router.post(collection, ...create, variantParams, validateBody(schema.createBarcodeSchema), controller.create);
+router.post(`${collection}/generate`, ...create, variantParams, validateBody(schema.generateBarcodeSchema), controller.generate);
+router.post("/barcode-labels", authenticate, authorize("barcodes:print"), validateBody(schema.printLabelsSchema), controller.printLabels);
 // PUT replaces every editable attribute, so an omitted source is cleared.
 router.put(item, ...update, barcodeParams, validateBody(schema.replaceBarcodeSchema), controller.update);
 router.patch(item, ...update, barcodeParams, validateBody(schema.updateBarcodeSchema), controller.update);

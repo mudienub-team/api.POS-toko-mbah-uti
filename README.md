@@ -470,3 +470,27 @@ Closes #2
 ---
 
 **Note:** This project is currently under development.
+
+## Barcode Internal & Cetak Label
+
+| Method | Path | Role | Keterangan |
+| ------ | ---- | ---- | ---------- |
+| POST | `/api/products/{productId}/variants/{variantId}/barcodes/generate` | admin | Body opsional `{ "reason" }` |
+| POST | `/api/products/barcode-labels` | owner, admin | Payload label siap cetak |
+
+**Aturan kode internal:** EAN-13 = `29` + nomor urut 10 digit + check digit, `barcodeSource: "internal"`.
+Hanya untuk varian tanpa barcode (409 jika sudah punya barcode lain, 200 jika sudah punya kode
+internal). Jalankan `npm run prisma:deploy` untuk membuat sequence-nya. Dicatat sebagai audit
+`barcode.generate`.
+
+**Request label** (`label` opsional; default 40 x 30 mm, 203 dpi):
+
+```json
+{ "items": [{ "variantId": "5", "copies": 3 }], "label": { "widthMm": 40, "heightMm": 30, "dpi": 203 } }
+```
+
+Response: `{ label, totalCopies, labels: [{ variantId, productName, variantName, sellingPrice,
+barcodeValue, symbology, copies, svg }] }`. Label yang terlalu sempit untuk kodenya ditolak 422.
+
+**Di frontend:** tampilkan tiap `svg` sebanyak `copies`, satu per halaman, dengan CSS
+`@page { size: 40mm 30mm; margin: 0 }` (samakan dengan `label`), lalu cetak pada skala 100%.

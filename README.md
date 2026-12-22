@@ -269,9 +269,23 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 
 - Query daftar produk: `search`, `categoryId`, `brandId`, `status`, `page`, `limit`.
 - Tidak ada hapus permanen (`DELETE` selalu 403).
+- Nonaktif hanya mengubah status; baris dan relasinya tetap ada. Query penjualan/kasir wajib memakai `SELLABLE_PRODUCT_WHERE` atau `SELLABLE_VARIANT_WHERE` dari `@/modules/products/index.js`; query riwayat transaksi tidak boleh memakainya.
 - Hanya boleh satu pengajuan `PENDING` per varian (409).
 - Setiap perubahan dicatat ke `audit_log` dalam transaksi yang sama.
 - `categoryId`, `brandId`, dan `supplierId` harus sudah ada di database.
+
+## Master Kategori dan Merek
+
+| Method | Endpoint | Role |
+| --- | --- | --- |
+| GET | `/api/categories`, `/api/categories/:id` (`brands` sama) | semua |
+| POST | `/api/categories`, `/api/brands` | admin |
+| PUT / PATCH | `/api/categories/:id`, `/api/brands/:id` | admin |
+
+- Body: `categoryName` atau `brandName` (maks 100 karakter); saat mengubah boleh menyertakan `reason`.
+- Nama unik tanpa membedakan huruf besar/kecil dan spasi berlebih (409), dijaga unique index.
+- Jalankan `npm run prisma:deploy`. Migrasi gagal jika sudah ada nama ganda di database.
+- Tidak ada hapus permanen (`DELETE` selalu 403).
 
 ## Master Data Supplier
 

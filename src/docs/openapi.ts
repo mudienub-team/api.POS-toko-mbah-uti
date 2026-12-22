@@ -37,6 +37,12 @@ import {
   replaceSupplierSchema,
   updateSupplierSchema,
 } from "@/modules/suppliers/index.js";
+import {
+  createBrandSchema,
+  createCategorySchema,
+  updateBrandSchema,
+  updateCategorySchema,
+} from "@/modules/catalog/index.js";
 
 /**
  * Spec OpenAPI 3.1 dibangun dari skema zod yang sama dengan yang dipakai
@@ -196,6 +202,24 @@ function supplierPaths() {
   };
 }
 
+function catalogPaths(tag: string, path: string, create: z.ZodType, update: z.ZodType) {
+  const item = `${path}/{id}`;
+  return {
+    [path]: {
+      get: {
+        ...operation(tag, "Daftar (semua role)", path),
+        parameters: listParameters(["page", "limit", "search"]),
+      },
+      post: operation(tag, "Tambah (admin)", path, create, "201"),
+    },
+    [item]: {
+      get: operation(tag, "Detail (semua role)", item),
+      put: operation(tag, "Ubah nama (admin)", item, update),
+      patch: operation(tag, "Ubah nama (admin)", item, update),
+    },
+  };
+}
+
 export function buildOpenApiDocument() {
   return {
     openapi: "3.1.0",
@@ -221,6 +245,8 @@ export function buildOpenApiDocument() {
       ...productPaths(),
       ...batchPaths(),
       ...supplierPaths(),
+      ...catalogPaths("Categories", "/api/categories", createCategorySchema, updateCategorySchema),
+      ...catalogPaths("Brands", "/api/brands", createBrandSchema, updateBrandSchema),
       "/api/health": {
         get: {
           tags: ["Health"],

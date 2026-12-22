@@ -21,6 +21,11 @@ export const ACCESS_MATRIX = {
   "users:create": OWNER_AND_ADMIN,
   "users:update": OWNER_AND_ADMIN,
   "users:update-status": OWNER_AND_ADMIN,
+  // Category and brand master data.
+  "catalog:read": ALL_ROLES,
+  "catalog:create": [UserRole.ADMIN],
+  "catalog:update": [UserRole.ADMIN],
+  "catalog:delete": [],
   "products:read": ALL_ROLES,
   "products:create": [UserRole.ADMIN],
   "products:update": [UserRole.ADMIN],

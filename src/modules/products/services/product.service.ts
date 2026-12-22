@@ -14,6 +14,7 @@ import type {
 } from "../schemas/product.schema.js";
 import { productInclude, toProductDto, variantSnapshot } from "../utils/dto.js";
 import { lockProduct, lockVariant } from "../utils/locks.js";
+import { SELLABLE_PRODUCT_WHERE } from "../utils/sellable.js";
 
 type Tx = Prisma.TransactionClient;
 type Actor = Express.AuthUser;
@@ -90,7 +91,7 @@ export async function listProducts(query: ListProductsQuery, actor: Actor) {
     ...(brandId ? { brandId: BigInt(brandId) } : {}),
     // Cashiers only ever see active products, whatever they ask for.
     ...(forCashier
-      ? { productStatus: RecordStatus.ACTIVE }
+      ? SELLABLE_PRODUCT_WHERE
       : status
         ? { productStatus: status }
         : {}),

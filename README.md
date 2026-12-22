@@ -273,6 +273,23 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 - Setiap perubahan dicatat ke `audit_log` dalam transaksi yang sama.
 - `categoryId`, `brandId`, dan `supplierId` harus sudah ada di database.
 
+## Master Data Supplier
+
+| Method | Endpoint | Role |
+| --- | --- | --- |
+| GET | `/api/suppliers`, `/api/suppliers/:supplierId` | owner, admin |
+| POST | `/api/suppliers` | admin |
+| PUT / PATCH | `/api/suppliers/:supplierId` | admin |
+
+- Wajib saat tambah: `supplierName`, `supplierType`, `contact`, `phone`, `address`.
+- Opsional: `deliveryTime`, `returnPolicy` (ketentuan), dan `products` berisi `{ variantId, supplierPrice }`.
+- `PUT` wajib mengirim semua atribut; `PATCH` cukup yang diubah, termasuk `status` (`active`/`inactive`).
+- `products` mengganti seluruh daftar produk dipasok. Varian yang menjadikan supplier ini sebagai supplier utama tidak bisa dihapus (409); ganti dulu lewat endpoint varian.
+- Mengubah `supplierPrice` tidak mengubah `purchasePrice` varian.
+- Query daftar: `search` (nama, kontak, telepon), `supplierType`, `status`, `variantId`, `page`, `limit`.
+- Tidak ada hapus permanen (`DELETE` selalu 403).
+- Audit: `supplier.create`, `supplier.update`, `supplier.status_change`, dalam transaksi yang sama dengan perubahannya.
+
 ## Audit Trail (Append-Only)
 
 Setiap perubahan penting dicatat ke tabel `audit_log` lewat satu pintu: `recordAudit()` dari `@/modules/audit/index.js`.

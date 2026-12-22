@@ -32,6 +32,11 @@ import {
   updateStatusSchema,
   updateVariantSchema,
 } from "@/modules/products/index.js";
+import {
+  createSupplierSchema,
+  replaceSupplierSchema,
+  updateSupplierSchema,
+} from "@/modules/suppliers/index.js";
 
 /**
  * Spec OpenAPI 3.1 dibangun dari skema zod yang sama dengan yang dipakai
@@ -171,6 +176,26 @@ function batchPaths() {
   };
 }
 
+function supplierPaths() {
+  const S = "Suppliers";
+  const collection = "/api/suppliers";
+  const item = `${collection}/{supplierId}`;
+  return {
+    [collection]: {
+      get: {
+        ...operation(S, "Daftar supplier (owner, admin)", collection),
+        parameters: listParameters(["page", "limit", "search", "supplierType", "status", "variantId"]),
+      },
+      post: operation(S, "Tambah supplier (admin)", collection, createSupplierSchema, "201"),
+    },
+    [item]: {
+      get: operation(S, "Detail supplier beserta produk dipasok", item),
+      put: operation(S, "Ganti data supplier (admin)", item, replaceSupplierSchema),
+      patch: operation(S, "Ubah atau nonaktifkan supplier (admin)", item, updateSupplierSchema),
+    },
+  };
+}
+
 export function buildOpenApiDocument() {
   return {
     openapi: "3.1.0",
@@ -195,6 +220,7 @@ export function buildOpenApiDocument() {
     paths: {
       ...productPaths(),
       ...batchPaths(),
+      ...supplierPaths(),
       "/api/health": {
         get: {
           tags: ["Health"],

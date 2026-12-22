@@ -33,6 +33,7 @@ model Product {
   brandId       BigInt @map("brand_id")
   productName   String @map("product_name")
   productStatus String @map("product_status")
+  isBatchTracked Boolean @default(false) @map("is_batch_tracked")
 
   category Category         @relation(fields: [categoryId], references: [categoryId])
   brand    Brand            @relation(fields: [brandId], references: [brandId])

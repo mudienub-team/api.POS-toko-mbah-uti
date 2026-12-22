@@ -1,4 +1,4 @@
-import type { Prisma, PriceChangeRequest, ProductVariant } from "@/generated/prisma/client.js";
+import type { Prisma, PriceChangeRequest, ProductBatch, ProductVariant } from "@/generated/prisma/client.js";
 
 export const productInclude = {
   category: true,
@@ -38,6 +38,7 @@ export function toProductDto(product: ProductWithRelations, forCashier: boolean)
     productId: product.productId.toString(),
     productName: product.productName,
     status: product.productStatus,
+    isBatchTracked: product.isBatchTracked,
     category: {
       categoryId: product.category.categoryId.toString(),
       categoryName: product.category.categoryName,
@@ -83,5 +84,24 @@ export function toPriceRequestDto(request: PriceChangeRequest) {
     reviewedBy: request.reviewedById?.toString() ?? null,
     reviewedAt: request.reviewedAt?.toISOString() ?? null,
     rejectionReason: request.rejectionReason,
+  };
+}
+
+/** Calendar date (YYYY-MM-DD) in the store's timezone. */
+const storeToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+
+/** A batch is still sellable on its expiration date and expired the day after. */
+export function toBatchDto(batch: ProductBatch) {
+  const expirationDate = batch.expirationDate?.toISOString().slice(0, 10) ?? null;
+
+  return {
+    batchId: batch.batchId.toString(),
+    variantId: batch.variantId.toString(),
+    batchNumber: batch.batchNumber,
+    quantity: batch.quantity.toString(),
+    expirationDate,
+    isExpired: expirationDate !== null && expirationDate < storeToday(),
+    status: batch.batchStatus,
   };
 }

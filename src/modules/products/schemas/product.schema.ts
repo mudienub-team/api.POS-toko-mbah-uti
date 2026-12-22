@@ -93,8 +93,43 @@ export const approvePriceRequestSchema = z.strictObject({});
 
 export const rejectPriceRequestSchema = z.strictObject({ rejectionReason: auditReasonSchema });
 
+const MIN_EXPIRATION_DATE = "2000-01-01";
+
+/** `null` means the goods do not expire; it has to be stated explicitly. */
+const expirationDate = z.iso
+  .date({ error: "must be a valid date in YYYY-MM-DD format" })
+  .refine((v) => v >= MIN_EXPIRATION_DATE, `must be on or after ${MIN_EXPIRATION_DATE}`)
+  .nullable();
+
+const batchFields = {
+  batchNumber: text(100),
+  quantity: decimal(4, MAX_QUANTITY).min(0, "must be >= 0"),
+  expirationDate,
+};
+
+export const createBatchSchema = z.strictObject({
+  ...batchFields,
+  reason: auditReasonSchema.optional(),
+});
+
+export const updateBatchSchema = z
+  .strictObject({ ...batchFields, status: z.enum(RecordStatus) })
+  .partial()
+  .extend({ reason: auditReasonSchema.optional() })
+  .refine(hasChange, NO_CHANGE);
+
+export const updateBatchTrackingSchema = z.strictObject({
+  isBatchTracked: z.boolean({ error: "must be a boolean" }),
+  reason: auditReasonSchema.optional(),
+});
+
 export const productParamSchema = z.object({ productId: idField });
 export const variantParamSchema = z.object({ productId: idField, variantId: idField });
+export const batchParamSchema = z.object({
+  productId: idField,
+  variantId: idField,
+  batchId: idField,
+});
 export const requestParamSchema = z.object({ requestId: idField });
 
 const pagination = {
@@ -107,6 +142,11 @@ export const listProductsQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   categoryId: idField.optional(),
   brandId: idField.optional(),
+  status: z.enum(RecordStatus).optional(),
+});
+
+export const listBatchesQuerySchema = z.object({
+  ...pagination,
   status: z.enum(RecordStatus).optional(),
 });
 
@@ -124,3 +164,7 @@ export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
 export type CreatePriceRequestInput = z.infer<typeof createPriceRequestSchema>;
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
 export type ListPriceRequestsQuery = z.infer<typeof listPriceRequestsQuerySchema>;
+export type CreateBatchInput = z.infer<typeof createBatchSchema>;
+export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
+export type UpdateBatchTrackingInput = z.infer<typeof updateBatchTrackingSchema>;
+export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;

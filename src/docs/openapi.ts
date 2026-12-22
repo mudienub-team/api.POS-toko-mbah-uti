@@ -20,12 +20,15 @@ import {
 } from "@/modules/users/index.js";
 import {
   approvePriceRequestSchema,
+  createBarcodeSchema,
+  replaceBarcodeSchema,
   createBatchSchema,
   createPriceRequestSchema,
   createProductSchema,
   createVariantSchema,
   rejectPriceRequestSchema,
   replaceProductSchema,
+  updateBarcodeSchema,
   updateBatchSchema,
   updateBatchTrackingSchema,
   updateProductSchema,
@@ -182,6 +185,24 @@ function batchPaths() {
   };
 }
 
+function barcodePaths() {
+  const B = "Barcodes";
+  const lookup = "/api/products/barcode/{barcodeValue}";
+  const collection = "/api/products/{productId}/variants/{variantId}/barcodes";
+  const item = `${collection}/{barcodeId}`;
+  return {
+    [lookup]: { get: operation(B, "Cari produk/varian dari hasil scan", lookup) },
+    [collection]: {
+      get: operation(B, "Daftar barcode varian", collection),
+      post: operation(B, "Daftarkan barcode (admin)", collection, createBarcodeSchema, "201"),
+    },
+    [item]: {
+      put: operation(B, "Ganti barcode (admin)", item, replaceBarcodeSchema),
+      patch: operation(B, "Ubah barcode (admin)", item, updateBarcodeSchema),
+    },
+  };
+}
+
 function supplierPaths() {
   const S = "Suppliers";
   const collection = "/api/suppliers";
@@ -244,6 +265,7 @@ export function buildOpenApiDocument() {
     paths: {
       ...productPaths(),
       ...batchPaths(),
+      ...barcodePaths(),
       ...supplierPaths(),
       ...catalogPaths("Categories", "/api/categories", createCategorySchema, updateCategorySchema),
       ...catalogPaths("Brands", "/api/brands", createBrandSchema, updateBrandSchema),

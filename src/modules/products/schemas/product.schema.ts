@@ -107,6 +107,36 @@ export const updateBatchTrackingSchema = z.strictObject({
   reason: auditReasonSchema.optional(),
 });
 
+/**
+ * Visible ASCII only: what 1D/QR scanners emit, and it keeps look-alike values
+ * (inner spaces, zero-width characters) from bypassing the unique index.
+ * Matching is exact, because Code 39/128 values can be case-sensitive.
+ */
+const barcodeValue = text(64).regex(/^[!-~]+$/, "must not contain spaces or non-ASCII characters");
+
+export const createBarcodeSchema = z.strictObject({
+  barcodeValue,
+  barcodeSource: text(50).nullable().optional(),
+  reason: auditReasonSchema.optional(),
+});
+
+export const replaceBarcodeSchema = createBarcodeSchema.extend({
+  barcodeSource: text(50).nullable().default(null),
+});
+
+export const updateBarcodeSchema = z
+  .strictObject({ barcodeValue, barcodeSource: text(50).nullable() })
+  .partial()
+  .extend({ reason: auditReasonSchema.optional() })
+  .refine(hasChange, NO_CHANGE);
+
+export const barcodeParamSchema = z.object({
+  productId: idField,
+  variantId: idField,
+  barcodeId: idField,
+});
+export const barcodeValueParamSchema = z.object({ barcodeValue });
+
 export const productParamSchema = z.object({ productId: idField });
 export const variantParamSchema = z.object({ productId: idField, variantId: idField });
 export const batchParamSchema = z.object({
@@ -146,4 +176,6 @@ export type ListPriceRequestsQuery = z.infer<typeof listPriceRequestsQuerySchema
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
 export type UpdateBatchTrackingInput = z.infer<typeof updateBatchTrackingSchema>;
+export type CreateBarcodeInput = z.infer<typeof createBarcodeSchema>;
+export type UpdateBarcodeInput = z.infer<typeof updateBarcodeSchema>;
 export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;

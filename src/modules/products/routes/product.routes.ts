@@ -4,6 +4,7 @@ import { authorize } from "@/shared/middlewares/authorize.js";
 import { validateBody, validateParams, validateQuery } from "@/shared/middlewares/validate.js";
 import * as controller from "../controllers/product.controller.js";
 import * as schema from "../schemas/product.schema.js";
+import batchRoutes from "./batch.routes.js";
 
 const router = Router();
 const productParams = validateParams(schema.productParamSchema);
@@ -24,5 +25,7 @@ router.patch("/:productId/variants/:variantId", ...update, variantParams, valida
 router.patch("/:productId/variants/:variantId/status", ...status, variantParams, validateBody(schema.updateStatusSchema), controller.setVariantStatus);
 // Always 403: there is no permanent delete.
 router.delete(["/:productId", "/:productId/variants/:variantId"], authenticate, authorize("products:delete"));
+
+router.use(batchRoutes);
 
 export default router;

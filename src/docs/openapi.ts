@@ -20,11 +20,14 @@ import {
 } from "@/modules/users/index.js";
 import {
   approvePriceRequestSchema,
+  createBatchSchema,
   createPriceRequestSchema,
   createProductSchema,
   createVariantSchema,
   rejectPriceRequestSchema,
   replaceProductSchema,
+  updateBatchSchema,
+  updateBatchTrackingSchema,
   updateProductSchema,
   updateStatusSchema,
   updateVariantSchema,
@@ -141,6 +144,33 @@ function productPaths() {
   };
 }
 
+function batchPaths() {
+  const B = "Batches";
+  const product = "/api/products/{productId}";
+  const collection = `${product}/variants/{variantId}/batches`;
+  const item = `${collection}/{batchId}`;
+  return {
+    [`${product}/batch-tracking`]: {
+      patch: operation(B, "Aktif/nonaktifkan pelacakan batch (admin)", product, updateBatchTrackingSchema),
+    },
+    [collection]: {
+      get: {
+        ...operation(B, "Daftar batch varian", collection),
+        parameters: [
+          ...operation(B, "", collection).parameters,
+          ...listParameters(["page", "limit", "status"]),
+        ],
+      },
+      post: operation(B, "Tambah batch (admin)", collection, createBatchSchema, "201"),
+    },
+    [item]: {
+      get: operation(B, "Detail batch", item),
+      put: operation(B, "Ganti atribut batch (admin)", item, createBatchSchema),
+      patch: operation(B, "Ubah atau nonaktifkan batch (admin)", item, updateBatchSchema),
+    },
+  };
+}
+
 export function buildOpenApiDocument() {
   return {
     openapi: "3.1.0",
@@ -164,6 +194,7 @@ export function buildOpenApiDocument() {
     },
     paths: {
       ...productPaths(),
+      ...batchPaths(),
       "/api/health": {
         get: {
           tags: ["Health"],

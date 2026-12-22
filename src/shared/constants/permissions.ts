@@ -27,6 +27,11 @@ export const ACCESS_MATRIX = {
   "products:update-status": [UserRole.ADMIN],
   // Nobody may hard-delete: products are only soft-disabled.
   "products:delete": [],
+  "batches:read": ALL_ROLES,
+  "batches:create": [UserRole.ADMIN],
+  "batches:update": [UserRole.ADMIN],
+  // Batches are only soft-disabled, like products.
+  "batches:delete": [],
   "price-requests:list": OWNER_AND_ADMIN,
   "price-requests:create": [UserRole.ADMIN],
   "price-requests:review": [UserRole.OWNER],

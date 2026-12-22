@@ -274,6 +274,21 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 - Setiap perubahan dicatat ke `audit_log` dalam transaksi yang sama.
 - `categoryId`, `brandId`, dan `supplierId` harus sudah ada di database.
 
+## Barcode Varian
+
+| Method | Path | Role |
+| --- | --- | --- |
+| GET | `/api/products/barcode/:barcodeValue` | semua (scan) |
+| GET | `/api/products/:productId/variants/:variantId/barcodes` | semua |
+| POST | `/api/products/:productId/variants/:variantId/barcodes` | admin |
+| PUT, PATCH | `.../barcodes/:barcodeId` | admin |
+
+- Body: `barcodeValue` (maks. 64 karakter ASCII tanpa spasi), `barcodeSource` dan `reason` opsional.
+- Barcode unik lintas produk/varian (unique index); duplikat ditolak 409. Satu varian boleh punya beberapa barcode.
+- Pencocokan persis (huruf besar/kecil dibedakan). Encode nilai di URL (`encodeURIComponent`).
+- Kasir hanya menemukan varian dan produk aktif, tanpa harga beli dan supplier.
+- Tidak ada hapus permanen (`DELETE` selalu 403). Perubahan dicatat ke `audit_log`.
+
 ## Master Kategori dan Merek
 
 | Method | Endpoint | Role |

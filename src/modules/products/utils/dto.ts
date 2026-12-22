@@ -1,4 +1,4 @@
-import type { Prisma, PriceChangeRequest, ProductBatch, ProductVariant } from "@/generated/prisma/client.js";
+import type { Barcode, Prisma, PriceChangeRequest, ProductBatch, ProductVariant } from "@/generated/prisma/client.js";
 
 export const productInclude = {
   category: true,
@@ -103,5 +103,14 @@ export function toBatchDto(batch: ProductBatch) {
     expirationDate,
     isExpired: expirationDate !== null && expirationDate < storeToday(),
     status: batch.batchStatus,
+  };
+}
+
+export function toBarcodeDto(barcode: Barcode) {
+  return {
+    barcodeId: barcode.barcodeId.toString(),
+    variantId: barcode.variantId.toString(),
+    barcodeValue: barcode.barcodeValue,
+    barcodeSource: barcode.barcodeSource,
   };
 }

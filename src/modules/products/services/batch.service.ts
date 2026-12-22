@@ -12,6 +12,7 @@ import type {
 } from "../schemas/product.schema.js";
 import { productInclude, toBatchDto, toProductDto } from "../utils/dto.js";
 import { lockProduct, lockVariant } from "../utils/locks.js";
+import { SELLABLE_VARIANT_WHERE } from "../utils/sellable.js";
 
 type Tx = Prisma.TransactionClient;
 type Actor = Express.AuthUser;
@@ -29,12 +30,7 @@ async function loadVariant(db: Tx, { productId, variantId }: VariantRef, forCash
     where: {
       variantId,
       productId,
-      ...(forCashier
-        ? {
-            variantStatus: RecordStatus.ACTIVE,
-            product: { productStatus: RecordStatus.ACTIVE },
-          }
-        : {}),
+      ...(forCashier ? SELLABLE_VARIANT_WHERE : {}),
     },
     include: { product: true },
   });

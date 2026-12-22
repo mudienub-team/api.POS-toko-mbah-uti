@@ -286,3 +286,36 @@ describe("price change approval", () => {
     expect(auditActions()).toEqual(["price.change_reject"]);
   });
 });
+
+describe("product soft disable", () => {
+  const body = { status: "inactive", reason: "Discontinued" };
+
+  it("changes only the status and records it in the audit log", async () => {
+    loginAs("admin");
+
+    const res = await send("patch", "/products/1/status", body);
+
+    expect(res.status).toBe(200);
+    // Variants are left untouched, so old transactions keep their references.
+    expect(db.product.update).toHaveBeenCalledWith({
+      where: { productId: 1n },
+      data: { productStatus: "inactive" },
+    });
+    expect(db.productVariant.update).not.toHaveBeenCalled();
+    expect(auditActions()).toEqual(["product.status_change"]);
+  });
+
+  it.each(["owner", "kasir"] as const)("returns 403 when %s changes the status", async (role) => {
+    loginAs(role);
+
+    expect((await send("patch", "/products/1/status", body)).status).toBe(403);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when a cashier opens an inactive product", async () => {
+    loginAs("kasir");
+    db.product.findUnique.mockResolvedValue(product({ productStatus: "inactive" }));
+
+    expect((await send("get", "/products/1")).status).toBe(404);
+  });
+});

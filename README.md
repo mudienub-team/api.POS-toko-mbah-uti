@@ -309,6 +309,7 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 | GET | `/api/suppliers`, `/api/suppliers/:supplierId` | owner, admin |
 | POST | `/api/suppliers` | admin |
 | PUT / PATCH | `/api/suppliers/:supplierId` | admin |
+| PATCH | `/api/suppliers/:supplierId/status` | admin |
 
 - Wajib saat tambah: `supplierName`, `supplierType`, `contact`, `phone`, `address`.
 - Opsional: `deliveryTime`, `returnPolicy` (ketentuan), dan `products` berisi `{ variantId, supplierPrice }`.
@@ -316,6 +317,9 @@ Soft disable: record `user_account` tidak dihapus, hanya `account_status` yang b
 - `products` mengganti seluruh daftar produk dipasok. Varian yang menjadikan supplier ini sebagai supplier utama tidak bisa dihapus (409); ganti dulu lewat endpoint varian.
 - Mengubah `supplierPrice` tidak mengubah `purchasePrice` varian.
 - Query daftar: `search` (nama, kontak, telepon), `supplierType`, `status`, `variantId`, `page`, `limit`.
+- Nonaktifkan: `PATCH .../status` dengan `{ "status": "inactive", "reason": "..." }` (`reason` opsional). Kirim `active` untuk mengaktifkan lagi.
+- Daftar pilihan supplier wajib memakai `GET /api/suppliers?status=active`; tanpa `status`, supplier nonaktif tetap ikut tampil.
+- Nonaktif tidak menghapus supplier maupun relasi produknya. Supplier nonaktif tidak bisa dipilih sebagai supplier utama baru.
 - Tidak ada hapus permanen (`DELETE` selalu 403).
 - Audit: `supplier.create`, `supplier.update`, `supplier.status_change`, dalam transaksi yang sama dengan perubahannya.
 

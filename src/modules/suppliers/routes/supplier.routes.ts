@@ -10,12 +10,20 @@ const params = validateParams(schema.supplierParamSchema);
 const read = [authenticate, authorize("suppliers:read")];
 const create = [authenticate, authorize("suppliers:create")];
 const update = [authenticate, authorize("suppliers:update")];
+const status = [authenticate, authorize("suppliers:update-status")];
 
 router.get("/", ...read, validateQuery(schema.listSuppliersQuerySchema), controller.list);
 router.get("/:supplierId", ...read, params, controller.get);
 router.post("/", ...create, validateBody(schema.createSupplierSchema), controller.create);
 router.put("/:supplierId", ...update, params, validateBody(schema.replaceSupplierSchema), controller.update);
 router.patch("/:supplierId", ...update, params, validateBody(schema.updateSupplierSchema), controller.update);
+router.patch(
+  "/:supplierId/status",
+  ...status,
+  params,
+  validateBody(schema.updateSupplierStatusSchema),
+  controller.setStatus,
+);
 // Always 403: there is no permanent delete.
 router.delete("/:supplierId", authenticate, authorize("suppliers:delete"));
 

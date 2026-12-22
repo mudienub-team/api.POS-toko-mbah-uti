@@ -89,7 +89,10 @@ export async function createSupplier(input: CreateSupplierInput, actor: Actor) {
   });
 }
 
-/** Handles both PUT and PATCH; only values that really differ are written and audited. */
+/**
+ * Handles PUT, PATCH and the status endpoint; only values that really differ are written and
+ * audited. Deactivating keeps the supplier row and its product links, so history stays readable.
+ */
 export async function updateSupplier(supplierId: bigint, input: UpdateSupplierInput, actor: Actor) {
   const { products, status, reason, ...fields } = input;
 

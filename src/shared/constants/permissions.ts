@@ -46,6 +46,7 @@ export const ACCESS_MATRIX = {
   "suppliers:read": OWNER_AND_ADMIN,
   "suppliers:create": [UserRole.ADMIN],
   "suppliers:update": [UserRole.ADMIN],
+  "suppliers:update-status": [UserRole.ADMIN],
   // Suppliers are only soft-disabled, like products.
   "suppliers:delete": [],
   "price-requests:list": OWNER_AND_ADMIN,
